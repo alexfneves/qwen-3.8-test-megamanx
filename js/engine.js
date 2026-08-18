@@ -72,6 +72,68 @@ export const AABB = {
 };
 
 // ---------------------------------------------------------------------------
+// Projectile pool (shared by player now, enemies/boss later).
+// dir: 0 = right, 1 = left, 2 = up, 3 = down.
+// ---------------------------------------------------------------------------
+export const BULLET_DIR = {
+  RIGHT: 0,
+  LEFT: 1,
+  UP: 2,
+  DOWN: 3,
+};
+
+export const BULLET_SPEED = 6;
+export const BULLET_LIFE = 90;
+
+export function bulletVelocity(dir) {
+  switch (dir) {
+    case BULLET_DIR.RIGHT: return { vx: BULLET_SPEED, vy: 0 };
+    case BULLET_DIR.LEFT: return { vx: -BULLET_SPEED, vy: 0 };
+    case BULLET_DIR.UP: return { vx: 0, vy: -BULLET_SPEED };
+    case BULLET_DIR.DOWN: return { vx: 0, vy: BULLET_SPEED };
+    default: return { vx: 0, vy: 0 };
+  }
+}
+
+export function createBulletPool(size = 8, world = null) {
+  const bullets = Array.from({ length: size }, () => ({
+    active: false, x: 0, y: 0, vx: 0, vy: 0, dir: 0, life: 0,
+  }));
+  let next = 0;
+  return {
+    bullets,
+    setWorld(w) { world = w; },
+    // Steals the oldest slot (oldest-first) so 8 in flight is always possible.
+    fire(x, y, dir) {
+      const b = bullets[next];
+      next = (next + 1) % size;
+      b.active = true;
+      b.x = x;
+      b.y = y;
+      b.dir = dir;
+      b.life = BULLET_LIFE;
+      const v = bulletVelocity(dir);
+      b.vx = v.vx;
+      b.vy = v.vy;
+      return b;
+    },
+    update() {
+      for (const b of bullets) {
+        if (!b.active) continue;
+        b.x += b.vx;
+        b.y += b.vy;
+        b.life--;
+        if (b.life <= 0) b.active = false;
+        else if (world && world.solidAt(b.x, b.y)) b.active = false;
+      }
+    },
+    clear() {
+      for (const b of bullets) b.active = false;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Collision movement against a solid-query world.
 // world: { solidAt(x, y) } pixel-space point query.
 // Moves the body by (vx, vy) in substeps so fast bodies (dash = 10 px/frame)
