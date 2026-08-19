@@ -213,10 +213,12 @@ test('shoot direction: grounded, facing right -> RIGHT', () => {
   assert.equal(p.shootDirFor({ down: false, shoot: true }), BULLET_DIR.RIGHT);
 });
 
-test('shoot direction: grounded + down held -> DOWN', () => {
+test('shoot direction: grounded + down held -> still horizontal (no down-shoot)', () => {
   const p = playerOnFloor();
   p.update(inp({}), { level: lv });
-  assert.equal(p.shootDirFor({ down: true, shoot: true }), BULLET_DIR.DOWN);
+  const dir = p.shootDirFor({ down: true, shoot: true });
+  assert.notEqual(dir, BULLET_DIR.DOWN, 'no down-shoot while grounded');
+  assert.ok(dir === BULLET_DIR.RIGHT || dir === BULLET_DIR.LEFT, `horizontal (${dir})`);
 });
 
 test('shoot direction: facing left -> LEFT', () => {

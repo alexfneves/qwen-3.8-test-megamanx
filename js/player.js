@@ -77,9 +77,9 @@ export function createPlayer({
   // Combat
   // ------------------------------------------------------------------
   p.shootDirFor = (input) => {
-    // grounded: down if ↓ held, else facing dir; airborne: up
+    // grounded: always the facing dir (no down-shoot on the ground);
+    // airborne: always up. LEFT/RIGHT/UP only — DOWN is enemy-only.
     if (p.grounded) {
-      if (input.down) return BULLET_DIR.DOWN;
       return p.facing > 0 ? BULLET_DIR.RIGHT : BULLET_DIR.LEFT;
     }
     return BULLET_DIR.UP;
