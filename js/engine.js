@@ -183,15 +183,17 @@ export function move(body, world, vx, vy, substeps) {
         y = ny;
       }
     }
-    // Grounded probe (robust even on frames without motion)
-    if (
-      world.solidAt(x + 2, y + body.h + 1) ||
-      world.solidAt(x + body.w - 2, y + body.h + 1)
-    ) {
-      result.grounded = true;
-    }
+  }
+  // Grounded probe at the FINAL position only (robust even without motion)
+  if (
+    world.solidAt(x + 2, y + body.h + 1) ||
+    world.solidAt(x + body.w - 2, y + body.h + 1)
+  ) {
+    result.grounded = true;
   }
   body.x = x;
   body.y = y;
+  result.x = x;
+  result.y = y;
   return result;
 }

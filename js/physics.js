@@ -22,6 +22,8 @@ export const DASH_TOLERANCE = 30; // px before respawn/exit point
 
 // Wall-slide
 export const WALL_SLIDE_SPEED = 1; // max fall speed while wall-sliding (px/frame)
+export const WALL_JUMP_VY = -9.4; // wall-jump (jump off wall) velocity
+export const WALL_JUMP_VX = 8; // wall-jump horizontal velocity, away from wall
 
 // Combat
 export const BULLET_SPEED = 6; // px/frame
@@ -72,7 +74,7 @@ export function wallSlideVY(vy) {
 
 // Wall jump: jump OFF the wall (vy up, vx away from the wall).
 export function wallJumpVelocity(wallDir) {
-  return { vy: JUMP_VY * 0.95, vx: -wallDir * (WALK_SPEED + 2) };
+  return { vy: WALL_JUMP_VY, vx: -wallDir * WALL_JUMP_VX };
 }
 
 // ---------------------------------------------------------------------------
