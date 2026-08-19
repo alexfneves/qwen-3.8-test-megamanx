@@ -5,9 +5,11 @@
 import { bus, createFixedTimestep, createBulletPool } from './engine.js';
 import { createPlayer } from './player.js';
 import { Level, CAMERA_Y } from './level.js';
-import { buildPlayerSprites, drawText } from './sprites.js';
+import { buildPlayerSprites, buildEnemySprites, drawText } from './sprites.js';
 import { BULLET_DIR } from './engine.js';
 import audio from './audio.js';
+import { createEnemyManager } from './enemies.js';
+import { createParticles } from './particles.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -15,6 +17,7 @@ ctx.imageSmoothingEnabled = false;
 
 const level = new Level();
 const sprites = buildPlayerSprites();
+const enemySprites = buildEnemySprites();
 
 // ---------------------------------------------------------------------------
 // Fixed-timestep loop (60 Hz, accumulator clamped at 50 ms)
@@ -110,13 +113,15 @@ let state = STATE.TITLE;
 
 let player = null;
 let bullets = null;
+let enemyManager = null;
+let particles = null;
 let camX = 0;
 let titleFrame = 0;
 
 const playerSpawn = { x: level.spawnX, y: level.spawnY };
 
 function startGame() {
-  // Bullet pool of 8, shared (enemies will reuse it in step 6)
+  // Bullet pool of 8, shared (enemies reuse it via the manager)
   bullets = createBulletPool(8, level);
   player = createPlayer({
     level,
@@ -124,6 +129,13 @@ function startGame() {
     y: playerSpawn.y,
     spawnX: playerSpawn.x,
     spawnY: playerSpawn.y,
+  });
+  particles = createParticles();
+  enemyManager = createEnemyManager({
+    level,
+    bullets,
+    particles,
+    onScore: (pts) => { if (player) player.score += pts; },
   });
   camX = 0;
   state = STATE.PLAYING;
@@ -159,7 +171,8 @@ function step() {
       bus.emit('pause');
     } else {
       player.update({ ...input, jumpPressed: edges.jumpPressed, jumpReleased: edges.jumpReleased }, { level, bullets });
-      bullets.update();
+      if (enemyManager) enemyManager.update(player); // moves bullets + resolves enemy/player collisions
+      if (particles) particles.update();
       updateCamera();
       if (player.gameOver) state = STATE.GAMEOVER;
     }
@@ -209,8 +222,14 @@ function render() {
     }
   }
 
+  // Enemies
+  if (enemyManager) enemyManager.render(ctx, cx, camY, enemySprites);
+
   // Player
   if (player) player.render(ctx, cx, camY, sprites);
+
+  // Particles
+  if (particles) particles.render(ctx, cx, camY);
 
   // HUD placeholder (step 9 replaces with the full HUD)
   drawHUD();
