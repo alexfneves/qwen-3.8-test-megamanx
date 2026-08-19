@@ -166,6 +166,82 @@ export function hitEnemy(e, ctx) {
 }
 
 // ---------------------------------------------------------------------------
+// Terrain helpers: spawn snap + flyer clamp
+// ---------------------------------------------------------------------------
+// Corner-probe overlap (mirrors engine.move's collidesAt): the body box
+// intersects a solid if any of its 4 inset corners lands in a solid tile.
+export function boxInSolid(level, x, y, w, h) {
+  return (
+    level.solidAt(x + 0.5, y + 0.5) ||
+    level.solidAt(x + w - 0.5, y + 0.5) ||
+    level.solidAt(x + 0.5, y + h - 0.5) ||
+    level.solidAt(x + w - 0.5, y + h - 0.5)
+  );
+}
+
+// Walk up 1px at a time to the first free position (max 64px).
+// Returns the free y, or null if the column is blocked all the way up.
+export function firstFreeUp(level, x, y, w, h) {
+  if (!boxInSolid(level, x, y, w, h)) return y;
+  for (let dy = 1; dy <= 64; dy++) {
+    const ny = y - dy;
+    if (!boxInSolid(level, x, ny, w, h)) return ny;
+  }
+  return null;
+}
+
+// Top of the first solid row below the feet (max 64px), or null.
+export function groundBelow(level, x, y, w, h) {
+  for (let dy = 1; dy <= 64; dy++) {
+    const py = y + h + dy;
+    if (level.solidAt(x + 0.5, py) || level.solidAt(x + w - 0.5, py)) {
+      return Math.floor(py / 16) * 16; // solid row top
+    }
+  }
+  return null;
+}
+
+// Spawn-time snap: never embed a fresh enemy in terrain, and never leave a
+// ground-walker floating mid-air. homeX/homeY follow the settled position so
+// the AI (patrol bounds / hover centers) agrees with where the enemy is.
+export function spawnSnap(e, level) {
+  const free = firstFreeUp(level, e.x, e.y, e.w, e.h);
+  if (free !== null && free !== e.y) e.y = free;
+  // Walkers/snipers need real ground under their feet.
+  if (e.type === 'slug' || e.type === 'tank' || e.type === 'sniper') {
+    const g = groundBelow(level, e.x, e.y, e.w, e.h);
+    if (g !== null) {
+      const groundedY = g - e.h;
+      if (groundedY > e.y) e.y = groundedY;
+    }
+  }
+  e.homeX = e.x;
+  e.homeY = e.y;
+  return e;
+}
+
+// Flyer terrain clamp (hover/recover): after the AI computes a position, the
+// body box must never intersect solids. Prefers free air above; if the column
+// is fully blocked, nudges x back toward homeX in 1px steps (max 8px).
+export function clampFlyerToAir(e) {
+  if (!boxInSolid(e.level, e.x, e.y, e.w, e.h)) return e;
+  const free = firstFreeUp(e.level, e.x, e.y, e.w, e.h);
+  if (free !== null) {
+    e.y = free;
+    return e;
+  }
+  const step = Math.sign(e.homeX - e.x) || 1;
+  for (let dx = 1; dx <= 8; dx++) {
+    const nx = e.x + step * dx;
+    if (!boxInSolid(e.level, nx, e.y, e.w, e.h)) {
+      e.x = nx;
+      return e;
+    }
+  }
+  return e;
+}
+
+// ---------------------------------------------------------------------------
 // Per-type ticks (pure; called once per 60 Hz step by the manager)
 // ---------------------------------------------------------------------------
 function solidWorld(e) {
@@ -196,6 +272,7 @@ function tickDrop(e, player, ctx) {
   // Drift up-down (sinusoid) with a gentle x wobble.
   e.y = e.homeY + Math.sin(e.frame / 20) * s.driftAmpl;
   e.x = e.homeX + Math.sin(e.frame / 17) * 3;
+  clampFlyerToAir(e); // never embed in terrain
   // Drops exactly one downward projectile per cycle (when the player is near).
   if (e.frame > 0 && e.frame % s.cycle === 0 && inThreatRange(e, player, s.range)) {
     shot(e, BULLET_DIR.DOWN, ctx);
@@ -227,6 +304,7 @@ function tickJet(e, player, ctx) {
     case 'hover': {
       e.stateTimer++;
       e.y = e.homeY + Math.sin(e.stateTimer / 14) * 6;
+      clampFlyerToAir(e); // never embed in terrain
       if (e.stateTimer >= s.hoverFrames && inThreatRange(e, player, s.range)) {
         e.state = 'charge';
         e.stateTimer = 0;
@@ -255,6 +333,7 @@ function tickJet(e, player, ctx) {
       e.vx = 0;
       const dyHome = e.homeY - e.y;
       e.y += Math.sign(dyHome) * Math.min(Math.abs(dyHome), 2);
+      clampFlyerToAir(e); // never embed in terrain
       if (e.stateTimer >= s.recoverFrames) {
         e.state = 'hover';
         e.stateTimer = 0;
@@ -292,7 +371,7 @@ export function tickEnemy(e, player, ctx) {
 // ---------------------------------------------------------------------------
 export function createEnemyManager({ level, bullets, particles, onScore }) {
   const enemies = SPAWN_TABLE.flatMap((zone) =>
-    zone.entries.map((sp) => createEnemy(sp.type, sp.x, sp.feetY, level))
+    zone.entries.map((sp) => spawnSnap(createEnemy(sp.type, sp.x, sp.feetY, level), level))
   );
 
   const ctx = {

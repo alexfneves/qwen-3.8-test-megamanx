@@ -23,6 +23,9 @@ import {
   inThreatRange,
   aimDir,
   SPAWN_TABLE,
+  spawnSnap,
+  boxInSolid,
+  clampFlyerToAir,
 } from './enemies.js';
 import { createParticles } from './particles.js';
 import { ENEMY_POSES } from './sprites.js';
@@ -206,10 +209,11 @@ test('jet: hover (90f) -> charge (24f at 8px/f) -> recover (20f) -> hover', () =
 });
 
 test('jet charge ends early on a wall -> recover', () => {
-  // Platform top (row 7) at cols 196..208 = x 3136..3328; jet charging right
-  // from x 3150 hits the platform's left face (row 8) at x ~3132.
-  const e = createEnemy('jet', 3150, 134, lv); // homeY = 124, row 8
-  const p = fakePlayer(3350, 128);
+  // Jet hovers in open arena air (homeY=104) facing the arena's right wall
+  // (col 274 = x 4384..4400, rows 4..7 = y 64..112); the charge hits it in a
+  // few frames and drops to recover.
+  const e = createEnemy('jet', 4350, 114, lv); // homeY = 104
+  const p = fakePlayer(4450, 128);
   const ctx = recCtx();
   for (let i = 0; i < 90; i++) tickEnemy(e, p, ctx);
   assert.equal(e.state, 'charge');
@@ -345,6 +349,54 @@ test('manager: melee contact hurts the player; tank has no contact damage', () =
   p.power = 8;
   manager.update(p);
   assert.equal(p.power, 8, 'tank contact is harmless');
+});
+
+// ---------------------------------------------------------------------------
+// Spawn snap + flyer terrain clamp
+// ---------------------------------------------------------------------------
+test('spawn snap: the 3 known-bad spawns (drop 1024, drop 2432, jet 3168) come out clean', () => {
+  const cases = [
+    createEnemy('drop', 1024, 11 * 16 - 10, lv), // embedded in the corridor floor
+    createEnemy('drop', 2432, 120, lv), // embedded in the zone-B platform
+    createEnemy('jet', 3168, 124, lv), // embedded in the zone-C platform
+  ];
+  for (const e of cases) {
+    spawnSnap(e, lv);
+    assert.ok(!boxInSolid(lv, e.x, e.y, e.w, e.h), `${e.type} at ${e.x},${e.y} still embedded`);
+  }
+});
+
+test('spawn snap: every SPAWN_TABLE entry spawns with zero solid overlap', () => {
+  const entries = SPAWN_TABLE.flatMap((z) => z.entries);
+  const manager = createEnemyManager({
+    level: lv,
+    bullets: createBulletPool(8, lv),
+    particles: createParticles(),
+    onScore() {},
+  });
+  assert.equal(manager.enemies.length, entries.length);
+  for (const e of manager.enemies) {
+    assert.ok(!boxInSolid(lv, e.x, e.y, e.w, e.h), `${e.type} spawn at ${e.x},${e.y} embeds in terrain`);
+  }
+});
+
+test('flyer drifting into a platform clamps up instead of embedding', () => {
+  const e = createEnemy('drop', 3200, 124, lv); // homeY=114 under the row-7 platform (y 112..128)
+  const ctx = recCtx();
+  for (let i = 0; i < 300; i++) {
+    tickEnemy(e, null, ctx);
+    assert.ok(!boxInSolid(lv, e.x, e.y, e.w, e.h), `frame ${i}: drop at ${e.x.toFixed(1)},${e.y.toFixed(1)} embedded`);
+  }
+});
+
+test('jet hovering into a platform clamps up instead of embedding', () => {
+  const e = createEnemy('jet', 3200, 124, lv); // homeY=114 under the row-7 platform (y 112..128)
+  const ctx = recCtx();
+  for (let i = 0; i < 400; i++) {
+    tickEnemy(e, null, ctx);
+    assert.ok(!boxInSolid(lv, e.x, e.y, e.w, e.h), `frame ${i}: jet at ${e.x.toFixed(1)},${e.y.toFixed(1)} embedded`);
+  }
+  assert.equal(e.state, 'hover', 'no player in range -> stays hovering');
 });
 
 // ---------------------------------------------------------------------------
