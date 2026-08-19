@@ -157,8 +157,8 @@ export class Level {
   // Rendering (browser only; never called from Node)
   // ------------------------------------------------------------------
   drawTiles(ctx, camX, camY) {
-    const zone = this.zoneAt(camX + 192);
-    const skin = TILE_COLORS[zone];
+    // Per-tile zone selection: a 384 px screen can span two zone columns,
+    // so skins must switch at the exact zone boundary (cols 97 / 180 / 188 / 234).
     const c0 = Math.max(0, Math.floor(camX / TILE));
     const c1 = Math.min(COLS - 1, Math.floor((camX + 384) / TILE) + 1);
     const r0 = Math.max(0, Math.floor(camY / TILE));
@@ -167,61 +167,198 @@ export class Level {
       for (let tx = c0; tx <= c1; tx++) {
         const ch = this.tileAt(tx, ty);
         if (ch === '.' || ch === ' ') continue;
-        drawTileChar(ctx, tx * TILE - camX, ty * TILE - camY, ch, skin);
+        const zone = this.zoneAt(tx * TILE);
+        drawTileChar(ctx, tx * TILE - camX, ty * TILE - camY, ch, TILE_COLORS[zone], zone, tx, ty);
       }
     }
   }
 
   drawBackground(ctx, camX) {
+    // 2-3 procedural parallax layers per zone (theme: Neo-Canyon Industrial):
+    //   A = industrial canyon (rock silhouettes + pipe skyline)
+    //   B = mid canyon (taller strata + hanging cables)
+    //   C = deep industrial (dark strata + girders/tanks)
+    //   3 = arena (deep industrial, dim red + near girder lattice)
     const zone = this.zoneAt(camX + 192);
-    const cols = BACKGROUND_COLS[zone];
-    ctx.fillStyle = cols.sky;
+    const spec = ZONE_BG[zone];
+    ctx.fillStyle = spec.sky;
     ctx.fillRect(0, 0, 384, 216);
-    // Far silhouette layer (slow parallax)
-    drawParallaxBands(ctx, camX * 0.2, 320, 120, cols.far);
-    // Mid layer
-    drawParallaxBands(ctx, camX * 0.5, 240, 150, cols.mid);
+    for (const layer of spec.layers) drawBgLayer(ctx, camX, layer);
   }
 }
 
-function drawParallaxBands(ctx, offset, spacing, y, color) {
-  ctx.fillStyle = color;
-  const start = -((offset % spacing) + spacing) % spacing;
-  for (let bx = start - spacing; bx < 384 + spacing; bx += spacing) {
-    ctx.fillRect(bx + 20, y, 48, 216 - y);
-    ctx.fillRect(bx + 40, y - 24, 24, 24);
-    ctx.fillRect(bx + 76, y + 20, 40, 216 - (y + 20));
+// ---------------------------------------------------------------------------
+// Background layers (browser only). Deterministic procedural pixel patterns —
+// each world cell (w px wide) gets a stable hash so nothing pops as the camera
+// scrolls: parallax = offset by camera × layer factor.
+// ---------------------------------------------------------------------------
+function pPeaks(ctx, x, y, h) {
+  const hh = (h % 5) * 10;
+  ctx.fillRect(x + 10, y + 30 + hh, 60, 216 - (y + 30 + hh));
+  ctx.fillRect(x + 22, y + 16 + hh, 36, 14);
+  if (h % 3 === 0) ctx.fillRect(x + 30, y + 4 + hh, 20, 12);
+}
+
+function pPipes(ctx, x, y, h) {
+  ctx.fillRect(x, y, 130, 4);
+  ctx.fillRect(x + 8, y - 4, 6, 4);
+  if (h % 2) {
+    ctx.fillRect(x + 70, y + 4, 8, 30);
+    ctx.fillRect(x + 66, y + 32, 16, 5);
+  } else {
+    ctx.fillRect(x + 40, y - 12, 14, 8);
+    ctx.fillRect(x + 44, y - 16, 6, 4);
   }
 }
 
-function drawTileChar(ctx, x, y, ch, skin) {
+function pStrata(ctx, x, y, h) {
+  const hh = (h % 4) * 16;
+  ctx.fillRect(x + 8, y + 24 + hh, 80, 216 - (y + 24 + hh));
+  ctx.fillRect(x + 20, y + 10 + hh, 56, 14);
+  if (h % 3 === 0) ctx.fillRect(x + 28, y + hh, 40, 10);
+}
+
+function pCables(ctx, x, y, h) {
+  ctx.fillRect(x, y, 140, 2);
+  for (let i = 0; i < 3; i++) {
+    const cx = x + 24 + i * 40;
+    const len = 18 + (Math.abs(h + i) % 5) * 8;
+    ctx.fillRect(cx, y + 2, 2, len);
+    ctx.fillRect(cx - 2, y + len, 6, 4);
+  }
+  if (h % 2) ctx.fillRect(x + 60, y - 10, 8, 10);
+}
+
+function pTanks(ctx, x, y, h) {
+  ctx.fillRect(x + 6, y - 16, 6, 216 - (y - 16));
+  ctx.fillRect(x, y - 18, 100, 5);
+  ctx.fillRect(x + 40, y - 14, 4, 14);
+  if (h % 2) {
+    ctx.fillRect(x + 50, y, 36, 22);
+    ctx.fillRect(x + 54, y - 6, 28, 6);
+  } else {
+    ctx.fillRect(x + 44, y + 10, 44, 12);
+    ctx.fillRect(x + 50, y + 4, 12, 6);
+  }
+}
+
+function pGirders(ctx, x, y, h) {
+  ctx.fillRect(x + 10, y - 12, 8, 216 - (y - 12));
+  ctx.fillRect(x + 80, y - 12, 8, 216 - (y - 12));
+  ctx.fillRect(x, y - 16, 110, 5);
+  if (h % 2) ctx.fillRect(x + 20, y - 11, 55, 3);
+  else ctx.fillRect(x + 24, y - 11, 50, 3);
+}
+
+const BG_PATTERNS = { peaks: pPeaks, pipes: pPipes, strata: pStrata, cables: pCables, tanks: pTanks, girders: pGirders };
+
+// { f = parallax factor (camera × f), w = cell width px, y = anchor row,
+//   color, pattern }. Zone 3 (arena) carries a third, nearer layer.
+const ZONE_BG = [
+  { sky: '#0a1030', layers: [
+    { f: 0.15, w: 160, y: 120, color: '#16204a', pattern: 'peaks' },
+    { f: 0.4, w: 140, y: 150, color: '#223060', pattern: 'pipes' },
+  ]},
+  { sky: '#101838', layers: [
+    { f: 0.15, w: 190, y: 96, color: '#1c2a56', pattern: 'strata' },
+    { f: 0.4, w: 150, y: 130, color: '#2a3a6a', pattern: 'cables' },
+  ]},
+  { sky: '#141030', layers: [
+    { f: 0.15, w: 200, y: 88, color: '#241c4a', pattern: 'strata' },
+    { f: 0.4, w: 170, y: 140, color: '#342856', pattern: 'tanks' },
+  ]},
+  { sky: '#201018', layers: [
+    { f: 0.15, w: 200, y: 88, color: '#301824', pattern: 'strata' },
+    { f: 0.4, w: 170, y: 140, color: '#442030', pattern: 'tanks' },
+    { f: 0.65, w: 220, y: 150, color: '#2c1418', pattern: 'girders' },
+  ]},
+];
+
+function drawBgLayer(ctx, camX, layer) {
+  ctx.fillStyle = layer.color;
+  const originX = camX * layer.f;
+  const first = Math.floor(originX / layer.w) - 1;
+  const count = Math.ceil(384 / layer.w) + 3;
+  for (let i = 0; i < count; i++) {
+    const idx = first + i;
+    const x = idx * layer.w - originX;
+    const h = Math.abs(idx) % 8; // stable per-world-cell hash
+    BG_PATTERNS[layer.pattern](ctx, x, layer.y, h);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Tile skins per zone (Neo-Canyon Industrial): base + edge colors and a
+// per-zone accent micro-pattern (plates/bricks/hazard/rivets).
+// ---------------------------------------------------------------------------
+function drawTileChar(ctx, x, y, ch, skin, zone, tx, ty) {
   if (ch === '#') {
     ctx.fillStyle = skin.floor;
     ctx.fillRect(x, y, TILE, TILE);
     ctx.fillStyle = skin.floorEdge;
     ctx.fillRect(x, y, TILE, 2);
+    floorPattern(ctx, x, y, zone, tx, ty);
   } else if (ch === '|') {
     ctx.fillStyle = skin.wall;
     ctx.fillRect(x, y, TILE, TILE);
     ctx.fillStyle = skin.wallEdge;
     ctx.fillRect(x + 2, y, 2, TILE);
+    wallPattern(ctx, x, y, zone, tx, ty);
   } else if (ch === '~') {
     ctx.fillStyle = skin.floor;
     ctx.fillRect(x, y, TILE, TILE);
+    floorPattern(ctx, x, y, zone, tx, ty);
   }
 }
 
-// Tile skins per zone (step 10 may extend)
-export const TILE_COLORS = [
-  { floor: '#3a4258', floorEdge: '#5a6484', wall: '#2c3248', wallEdge: '#4a5474' },
-  { floor: '#46505a', floorEdge: '#6a7484', wall: '#343c50', wallEdge: '#546478' },
-  { floor: '#4a4258', floorEdge: '#6a5c84', wall: '#362e48', wallEdge: '#564870' },
-  { floor: '#503840', floorEdge: '#745060', wall: '#3c2830', wallEdge: '#5c3c48' },
-];
+function floorPattern(ctx, x, y, zone, tx, ty) {
+  ctx.fillStyle = TILE_COLORS[zone].accent;
+  if (zone === 0) {
+    // steel plates: seam + rivets
+    ctx.fillRect(x, y + 8, TILE, 1);
+    ctx.fillRect(x + 4 + (ty % 2) * 4, y + 5, 1, 2);
+    ctx.fillRect(x + 11 - (ty % 2) * 4, y + 11, 1, 2);
+  } else if (zone === 1) {
+    // stone bricks: mortar lines, offset joints
+    ctx.fillRect(x, y + 5, TILE, 1);
+    ctx.fillRect(x, y + 11, TILE, 1);
+    ctx.fillRect(3 + (tx % 2) * 5, y + 1, 1, 4);
+    ctx.fillRect((tx % 2) ? 9 : 3, y + 6, 1, 5);
+  } else if (zone === 2) {
+    // hazard plates: chevron marks
+    ctx.fillRect(x + (ty % 2) * 4, y + 6, 6, 2);
+    ctx.fillRect(x + 9 - (ty % 2) * 4, y + 9, 6, 2);
+  } else {
+    // arena: rivets
+    ctx.fillRect(x + 3, y + 4, 2, 2);
+    ctx.fillRect(x + 11, y + 10, 2, 2);
+  }
+}
 
-const BACKGROUND_COLS = [
-  { sky: '#0a1030', far: '#16204a', mid: '#223060' },
-  { sky: '#101838', far: '#1c2a56', mid: '#2a3a6a' },
-  { sky: '#141030', far: '#241c4a', mid: '#342856' },
-  { sky: '#201018', far: '#301824', mid: '#442030' },
+function wallPattern(ctx, x, y, zone, tx, ty) {
+  ctx.fillStyle = TILE_COLORS[zone].accent;
+  if (zone === 0) {
+    // pipe seam + flange
+    ctx.fillRect(x + 8, y, 1, TILE);
+    ctx.fillRect(x + 6, y + 6, 5, 1);
+  } else if (zone === 1) {
+    // stone blocks
+    ctx.fillRect(x, y + 5, TILE, 1);
+    ctx.fillRect(x, y + 11, TILE, 1);
+  } else if (zone === 2) {
+    // cross braces
+    ctx.fillRect(x + 3, y + 3, 3, 3);
+    ctx.fillRect(x + 10, y + 10, 3, 3);
+  } else {
+    // rivets
+    ctx.fillRect(x + 6, y + 3, 2, 2);
+    ctx.fillRect(x + 6, y + 12, 2, 2);
+  }
+}
+
+export const TILE_COLORS = [
+  { floor: '#3a4258', floorEdge: '#5a6484', wall: '#2c3248', wallEdge: '#4a5474', accent: '#222a3e' },
+  { floor: '#46505a', floorEdge: '#6a7484', wall: '#343c50', wallEdge: '#546478', accent: '#2a3240' },
+  { floor: '#4a4258', floorEdge: '#6a5c84', wall: '#362e48', wallEdge: '#564870', accent: '#241e32' },
+  { floor: '#503840', floorEdge: '#745060', wall: '#3c2830', wallEdge: '#5c3c48', accent: '#261618' },
 ];
