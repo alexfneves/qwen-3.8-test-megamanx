@@ -202,16 +202,15 @@ function render() {
 
 function drawHUD() {
   if (!player) return;
-  // Top 32px strip (values wired to the player once combat lands)
-  const hud = { lives: 3, power: 9, score: 0 };
+  // Top 32px strip, wired to the player
   ctx.fillStyle = 'rgba(0,0,10,0.55)';
   ctx.fillRect(0, 0, 384, 32);
-  drawText(ctx, `LIVES:${hud.lives}`, 8, 8, '#f0f0f8');
-  drawText(ctx, `PWR:${hud.power}/9`, 110, 8, '#00d0e8');
-  drawText(ctx, `SCORE:${String(hud.score).padStart(6, '0')}`, 216, 8, '#f0f0f8');
-  // Power pips (step 9 expands this)
+  drawText(ctx, `LIVES:${player.lives}`, 8, 8, '#f0f0f8');
+  drawText(ctx, `PWR:${player.power}/9`, 110, 8, '#00d0e8');
+  drawText(ctx, `SCORE:${String(player.score).padStart(6, '0')}`, 216, 8, '#f0f0f8');
+  // Power pips
   for (let i = 0; i < 9; i++) {
-    ctx.fillStyle = i < hud.power ? '#00d0e8' : '#203048';
+    ctx.fillStyle = i < player.power ? '#00d0e8' : '#203048';
     ctx.fillRect(8 + i * 10, 22, 8, 6);
   }
 }

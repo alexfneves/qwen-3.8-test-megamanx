@@ -13,6 +13,7 @@ import {
 } from './physics.js';
 import { Level } from './level.js';
 import { createPlayer, PLAYER_H } from './player.js';
+import { BULLET_DIR, createBulletPool } from './engine.js';
 
 // ---------------------------------------------------------------------------
 // AABB overlap
@@ -186,4 +187,105 @@ test('dash cannot start while grounded', () => {
   tick(p, inp({ right: true, dash: true }));
   assert.notEqual(p.state, 'dash');
   assert.ok(p.dashTime <= 0);
+});
+
+// ---------------------------------------------------------------------------
+// Combat
+// ---------------------------------------------------------------------------
+
+// world with a counting bullet pool (no canvas)
+const countingWorld = () => {
+  const w = { level: lv, shots: 0, fireCalls: [] };
+  w.bullets = {
+    fire(sx, sy, dir) {
+      w.shots++;
+      w.fireCalls.push({ sx, sy, dir });
+      return { x: sx, y: sy };
+    },
+    update() {},
+  };
+  return w;
+};
+
+test('shoot direction: grounded, facing right -> RIGHT', () => {
+  const p = playerOnFloor();
+  p.update(inp({}), { level: lv });
+  assert.equal(p.shootDirFor({ down: false, shoot: true }), BULLET_DIR.RIGHT);
+});
+
+test('shoot direction: grounded + down held -> DOWN', () => {
+  const p = playerOnFloor();
+  p.update(inp({}), { level: lv });
+  assert.equal(p.shootDirFor({ down: true, shoot: true }), BULLET_DIR.DOWN);
+});
+
+test('shoot direction: facing left -> LEFT', () => {
+  const p = playerOnFloor();
+  p.update(inp({ left: true }), { level: lv }); // face left
+  assert.equal(p.facing, -1);
+  assert.equal(p.shootDirFor({ down: false, shoot: true }), BULLET_DIR.LEFT);
+});
+
+test('shoot direction: airborne -> UP', () => {
+  const p = playerOnFloor();
+  p.update(inp({ jumpPressed: true }), { level: lv });
+  assert.equal(p.grounded, false);
+  assert.equal(p.shootDirFor({ down: false, shoot: true }), BULLET_DIR.UP);
+});
+
+test('rapid fire: holding shoot fires 6 rounds/s (6 shots in 60 frames)', () => {
+  const p = playerOnFloor();
+  const w = countingWorld();
+  p.update(inp({}), w); // warm-up
+  for (let f = 0; f < 60; f++) p.update(inp({ shoot: true }), w);
+  assert.equal(w.shots, 6, `shots=${w.shots}`);
+});
+
+test('bullet pool: 8 in flight max, round-robin steals oldest', () => {
+  const pool = createBulletPool(8, lv);
+  for (let i = 0; i < 10; i++) pool.fire(0, 0, 0);
+  const active = pool.bullets.filter((b) => b.active);
+  assert.equal(active.length, 8);
+});
+
+test('hurt: lose 1 power unit + 60f invuln; second hit ignored while invuln', () => {
+  const p = playerOnFloor();
+  p.update(inp({}), { level: lv });
+  const power0 = p.power;
+  assert.equal(p.hurt(), true);
+  assert.equal(p.power, power0 - 1);
+  assert.equal(p.invuln, 60);
+  assert.equal(p.hitFlash > 0, true);
+  assert.equal(p.hurt(), false, 'invuln blocks the second hit');
+});
+
+test('death + respawn: lives 3->2, back at spawn with power 9 after 90f', () => {
+  const p = playerOnFloor();
+  p.update(inp({}), { level: lv });
+  const w = countingWorld();
+  p.power = 1;
+  p.hurt(); // power -> 0 -> die
+  assert.equal(p.dead, true);
+  assert.equal(p.lives, 2);
+  for (let f = 0; f < 100; f++) p.update(inp({}), w);
+  assert.equal(p.dead, false, 'respawned');
+  assert.equal(p.power, 9);
+  assert.equal(p.lives, 2);
+  assert.ok(p.invuln >= 0, 'respawn grace');
+  const sx = Math.round(p.x);
+  assert.ok(Math.abs(sx - 400) < 1, `back at spawn x=${sx}`);
+});
+
+test('gameOver at 0 lives: no respawn', () => {
+  const p = playerOnFloor();
+  p.update(inp({}), { level: lv });
+  const w = countingWorld();
+  p.lives = 1;
+  p.power = 1;
+  p.hurt(); // die, lives -> 0
+  assert.equal(p.gameOver, true);
+  for (let f = 0; f < 200; f++) p.update(inp({}), w);
+  assert.equal(p.dead, true, 'stays dead');
+  assert.equal(p.lives, 0);
+  assert.equal(p.gameOver, true);
 });

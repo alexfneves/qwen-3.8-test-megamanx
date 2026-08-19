@@ -1,11 +1,11 @@
-// player.js — player state machine (movement).
+// player.js — player state machine + combat.
 // Pure logic: importable in Node (no DOM at import time; rendering is a method
 // that only runs in the browser with a sprite atlas passed in).
 //
-// States: idle | run | dash | slide | wallslide | jump
-// (shoot is a sub-pose layered over the base state — added with combat)
+// States: idle | run | dash | slide | wallslide | jump | dead
+// Shoot is a sub-pose layered over the base state (shootR/L/U/D).
 
-import { bus } from './engine.js';
+import { bus, BULLET_DIR } from './engine.js';
 import {
   JUMP_VY,
   COYOTE_FRAMES,
@@ -18,15 +18,25 @@ import {
   canWallSlide,
   wallSlideVY,
   wallJumpVelocity,
+  FIRE_COOLDOWN,
 } from './physics.js';
 import { move } from './engine.js';
-import { drawSprite } from './sprites.js';
+import { drawSprite, drawMuzzleFlash } from './sprites.js';
 
 export const PLAYER_W = 12;
 export const PLAYER_H = 16;
+export const DEATH_FRAMES = 90; // pause before respawn
 const WALL_JUMP_LOCK = 16; // frames of locked launch vx after a wall jump
 
-export function createPlayer({ level, x, y, spawnX, spawnY }) {
+export function createPlayer({
+  level,
+  x,
+  y,
+  spawnX,
+  spawnY,
+  lives = 3,
+  power = 9,
+}) {
   const p = {
     level,
     x,
@@ -46,8 +56,89 @@ export function createPlayer({ level, x, y, spawnX, spawnY }) {
     dashDir: 1,
     wallJumpTime: 0, // frames remaining in the wall-jump launch (vx locked)
     wallJumpVX: 0,
+    // Combat
+    shootDir: 0,
+    fireCd: 0,
+    muzzle: 0,
+    hitFlash: 0,
+    invuln: 0,
+    power,
+    powerMax: 9,
+    lives,
+    score: 0,
+    dead: false,
+    deadTimer: 0,
+    gameOver: false,
     spawnX,
     spawnY,
+  };
+
+  // ------------------------------------------------------------------
+  // Combat
+  // ------------------------------------------------------------------
+  p.shootDirFor = (input) => {
+    // grounded: down if ↓ held, else facing dir; airborne: up
+    if (p.grounded) {
+      if (input.down) return BULLET_DIR.DOWN;
+      return p.facing > 0 ? BULLET_DIR.RIGHT : BULLET_DIR.LEFT;
+    }
+    return BULLET_DIR.UP;
+  };
+
+  p.tryFire = (world, input) => {
+    if (p.dead || p.fireCd > 0 || !input.shoot) return false;
+    const dir = p.shootDirFor(input);
+    p.fireCd = FIRE_COOLDOWN; // 6 rounds/s at 60 Hz
+    p.shootDir = dir;
+    p.muzzle = 4;
+    const sx = p.x + (dir === BULLET_DIR.RIGHT ? p.w : dir === BULLET_DIR.LEFT ? 0 : p.w / 2);
+    const sy = p.y + (dir === BULLET_DIR.UP ? 0 : dir === BULLET_DIR.DOWN ? p.h : p.h / 2);
+    const b = world.bullets.fire(sx, sy, dir);
+    bus.emit('shoot', { dir, x: b.x, y: b.y });
+    return true;
+  };
+
+  // ------------------------------------------------------------------
+  // Damage / death / respawn
+  // ------------------------------------------------------------------
+  p.hurt = () => {
+    if (p.dead || p.invuln > 0) return false;
+    p.power--;
+    p.hitFlash = 24;
+    bus.emit('playerHit', { power: p.power });
+    if (p.power <= 0) {
+      p.die();
+    } else {
+      p.invuln = 60;
+    }
+    return true;
+  };
+
+  p.die = () => {
+    if (p.dead) return;
+    p.dead = true;
+    p.deadTimer = 0;
+    p.lives--;
+    if (p.lives <= 0) {
+      p.gameOver = true;
+      bus.emit('gameOver', { lives: p.lives, score: p.score });
+    }
+  };
+
+  p.respawn = () => {
+    p.x = p.spawnX;
+    p.y = p.spawnY;
+    p.vx = 0;
+    p.vy = 0;
+    p.dead = false;
+    p.deadTimer = 0;
+    p.power = p.powerMax;
+    p.invuln = 90; // grace after respawn
+    p.dashTime = 0;
+    p.fireCd = 0;
+    p.wallJumpTime = 0;
+    p.state = 'idle';
+    p.facing = 1;
   };
 
   // ------------------------------------------------------------------
@@ -56,6 +147,22 @@ export function createPlayer({ level, x, y, spawnX, spawnY }) {
   // world: { level, bullets }
   // ------------------------------------------------------------------
   p.update = (input, world) => {
+    // Timers
+    if (p.fireCd > 0) p.fireCd--;
+    if (p.muzzle > 0) p.muzzle--;
+    if (p.hitFlash > 0) p.hitFlash--;
+    if (p.invuln > 0) p.invuln--;
+
+    if (p.dead) {
+      p.deadTimer++;
+      if (p.deadTimer >= DEATH_FRAMES && p.lives > 0 && !p.gameOver) p.respawn();
+      p.state = 'dead';
+      p.pose = 'idle';
+      return;
+    }
+
+    const wasGrounded = p.grounded;
+
     // ---- Horizontal
     const inputDir = (input.left ? -1 : 0) + (input.right ? 1 : 0);
     if (p.wallJumpTime > 0) {
@@ -120,13 +227,16 @@ export function createPlayer({ level, x, y, spawnX, spawnY }) {
     if (p.grounded) p.coyote = COYOTE_FRAMES;
     else if (p.coyote > 0) p.coyote--;
 
-    // ---- Fall out of the world → back to spawn (death/lives come with combat)
+    // ---- Combat
+    p.tryFire(world, input);
+
+    // ---- Fall out of the world → death (respawn comes from die/respawn)
     if (p.y > p.level.height + 32) {
-      p.x = p.spawnX;
-      p.y = p.spawnY;
-      p.vx = 0;
-      p.vy = 0;
+      p.die();
+      return;
     }
+
+    if (!wasGrounded && p.grounded) bus.emit('land');
 
     // ---- State
     if (!p.grounded && sliding) p.state = 'wallslide';
@@ -138,7 +248,22 @@ export function createPlayer({ level, x, y, spawnX, spawnY }) {
 
     // ---- Pose
     p.runFrame++;
-    if (p.state === 'run') {
+    if (p.fireCd > 0) {
+      // shoot sub-pose (layered over the base state)
+      switch (p.shootDir) {
+        case BULLET_DIR.RIGHT:
+          p.pose = 'shootR';
+          break;
+        case BULLET_DIR.LEFT:
+          p.pose = 'shootL';
+          break;
+        case BULLET_DIR.UP:
+          p.pose = 'shootU';
+          break;
+        default:
+          p.pose = 'shootD';
+      }
+    } else if (p.state === 'run') {
       p.pose = Math.floor(p.runFrame / 8) % 2 ? 'run1' : 'run2';
     } else {
       p.pose = p.state;
@@ -150,10 +275,31 @@ export function createPlayer({ level, x, y, spawnX, spawnY }) {
   // ------------------------------------------------------------------
   p.render = (ctx, camX, camY, sprites) => {
     if (!sprites) return;
+    // Blink while invulnerable; flicker while dying
+    const blink = p.invuln > 0 && (p.invuln >> 3) % 2 === 0;
+    if (p.dead && (p.deadTimer >> 2) % 2 === 0) return;
     const sx = Math.round(p.x - camX);
     const sy = Math.round(p.y + p.h - 14 - camY); // 14px-tall art in a 16px body
     const flip = p.facing < 0;
-    drawSprite(ctx, sprites[p.pose], sx, sy, flip);
+    if (p.hitFlash > 0 && (p.hitFlash >> 2) % 2 === 0) {
+      // hit-flash: solid white box behind the sprite
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(sx - 1, sy - 1, 14, 16);
+    }
+    if (!blink) drawSprite(ctx, sprites[p.pose], sx, sy, flip);
+    if (p.muzzle > 0) {
+      const mx = sx + (p.shootDir === BULLET_DIR.RIGHT ? 12 : p.shootDir === BULLET_DIR.LEFT ? 0 : 5);
+      const my = sy + (p.shootDir === BULLET_DIR.UP ? 0 : p.shootDir === BULLET_DIR.DOWN ? 14 : 6);
+      const m =
+        p.shootDir === BULLET_DIR.RIGHT
+          ? 'R'
+          : p.shootDir === BULLET_DIR.LEFT
+            ? 'L'
+            : p.shootDir === BULLET_DIR.UP
+              ? 'U'
+              : 'D';
+      drawMuzzleFlash(ctx, mx, my, m);
+    }
   };
 
   return p;
