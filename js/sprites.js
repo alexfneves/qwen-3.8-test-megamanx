@@ -247,10 +247,100 @@ export const PLAYER_POSES = {
   shootD: P_SHOOT_D,
 };
 
+// ---------------------------------------------------------------------------
+// Enemy sprites (step 6). Facing right; left-facing flips horizontally.
+// ---------------------------------------------------------------------------
+// Slug — 16×12 walking grunt (red body, visor, S-arms/legs).
+const E_SLUG = [
+  '................',
+  '.....KKKKKK.....',
+  '...KRRRRRRRRK...',
+  '...KRCC.CCRK....',
+  '...KRRRRRRRRK...',
+  '.....KRRRRK.....',
+  '...SKRRRRRRKSK..',
+  '...SKRRRRRRKSK..',
+  '.....KRRRRK.....',
+  '...KSSSSSSSSK...',
+  '...KS.SS.SS.K...',
+  '................',
+];
+// Drop — 10×8 flying blob (steel body, N shading, C visor).
+const E_DROP = [
+  '...KKKK...',
+  '..KNSSNK..',
+  '.KNCCCCKN.',
+  '.KNSSSSNK.',
+  '.KNSSSSNK.',
+  '..KNSSNK..',
+  '..KNKKNK..',
+  '...KKKK...',
+];
+// Sniper — 14×12 fixed turret (S armor, C barrel + antenna + eyes).
+const E_SNIPER = [
+  '......C.......',
+  '....KKKKKK....',
+  '...KSSSSSSK...',
+  '...KSCSSCSK...',
+  '...KSSSSSSK...',
+  '...KSSSSSSK...',
+  '..KSSSSSSSSK..',
+  '..KSKSSSSKSK..',
+  '...KSSSSSSK...',
+  '...KSSSSSSK...',
+  '...KNNSSNNK...',
+  '....KKKKKK....',
+];
+// Tank — 16×14 armored walker (heavy plate, 3-hit armor).
+const E_TANK = [
+  '................',
+  '....KKKKKKKK....',
+  '..SKSSSSSSKKS...',
+  '..SKSSSSSSKKS...',
+  '...KSSSSSSSSK...',
+  '...KSCSSSSCSK...',
+  '...KSSSSSSSSK...',
+  '..SKSSSSSSSSKS..',
+  '..SKSSSSSSSSKS..',
+  '...KSSSSSSSSK...',
+  '...KSSSSSSSSK...',
+  '...KSSSSSSSSK...',
+  '...KS.SS.SS.K...',
+  '................',
+];
+// Jet — 14×10 fighter (nose right, C canopy, dash-charge flyer).
+const E_JET = [
+  '..........KKK.',
+  '.........KSSK.',
+  '......KKCSSSK.',
+  '....KKSSSSSSK.',
+  '..KKSSCCSSSSK.',
+  '..SSSSSSSSSSK.',
+  '....KSSSSSSK..',
+  '.....KKSSKKK..',
+  '......KKKK....',
+  '..............',
+];
+
+export const ENEMY_POSES = {
+  slug: E_SLUG,
+  drop: E_DROP,
+  sniper: E_SNIPER,
+  tank: E_TANK,
+  jet: E_JET,
+};
+
 export function buildPlayerSprites() {
   if (typeof document === 'undefined') return null;
   return Object.fromEntries(
     Object.entries(PLAYER_POSES).map(([k, rows]) => [k, makeCanvas(rows)])
+  );
+}
+
+export function buildEnemySprites() {
+  if (typeof document === 'undefined') return null;
+  return Object.fromEntries(
+    Object.entries(ENEMY_POSES).map(([k, rows]) => [k, makeCanvas(rows)])
   );
 }
 
@@ -300,6 +390,7 @@ export const FONT = {
 
 // Validate all sprite data at import time (pure; runs in Node too).
 for (const [k, rows] of Object.entries(PLAYER_POSES)) validate(rows, `pose:${k}`);
+for (const [k, rows] of Object.entries(ENEMY_POSES)) validate(rows, `enemy:${k}`);
 for (const [ch, rows] of Object.entries(FONT)) validateFont(rows, `font:${ch}`);
 
 // Tinted glyph cache (per color) — built lazily in the browser.

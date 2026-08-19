@@ -7,6 +7,7 @@ import { createPlayer } from './player.js';
 import { Level, CAMERA_Y } from './level.js';
 import { buildPlayerSprites, drawText } from './sprites.js';
 import { BULLET_DIR } from './engine.js';
+import audio from './audio.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -60,6 +61,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Enter') edges.enter = true;
   if (e.key === 'p' || e.key === 'P') edges.pause = true;
+  if (e.key === 'm' || e.key === 'M') audio.toggleMute();
 });
 
 window.addEventListener('keyup', (e) => {
@@ -70,6 +72,34 @@ window.addEventListener('keyup', (e) => {
   }
   const k = KEYMAP[e.key];
   if (k) input[k] = false;
+});
+
+// ---------------------------------------------------------------------------
+// Audio (step 8): context gated on title Enter ('start'), bus → SFX, M = mute.
+// ---------------------------------------------------------------------------
+document.addEventListener('visibilitychange', () => audio.onVisibility());
+
+bus.on('start', () => {
+  audio.init(); // unlock the AudioContext (first user gesture)
+  audio.setMusic('stage');
+});
+bus.on('shoot', () => audio.sfx('shoot'));
+bus.on('dash', () => audio.sfx('dash'));
+bus.on('jump', () => audio.sfx('jump'));
+bus.on('land', () => audio.sfx('land'));
+bus.on('playerHit', () => audio.sfx('hit'));
+bus.on('enemyHit', () => audio.sfx('enemy-hit'));
+bus.on('enemyDeath', () => audio.sfx('enemy-death'));
+bus.on('checkpoint', () => audio.sfx('checkpoint'));
+bus.on('pause', () => audio.setMusic(null));
+bus.on('unpause', () => audio.setMusic('stage'));
+bus.on('victory', () => {
+  audio.setMusic(null);
+  audio.sfx('victory');
+});
+bus.on('gameOver', () => {
+  audio.setMusic(null);
+  audio.sfx('gameover');
 });
 
 // ---------------------------------------------------------------------------
@@ -141,6 +171,7 @@ function step() {
   } else if (state === STATE.GAMEOVER || state === STATE.VICTORY) {
     if (edges.enter) {
       state = STATE.TITLE;
+      audio.setMusic('title'); // music unlocked by then; calm title loop
     }
   }
 
