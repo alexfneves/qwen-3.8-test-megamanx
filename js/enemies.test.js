@@ -60,7 +60,7 @@ function recCtx() {
         return b;
       },
     },
-    particles: { spark() {}, burst() {} },
+    particles: { spark() {}, burst() {}, deathBurst() {} },
     onHit() {
       ctx.hits++;
     },

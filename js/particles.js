@@ -32,11 +32,50 @@ export function createParticles() {
       }
     },
 
+    // Step 10: richer death burst — cyan core ring + white sparks +
+    // red/steel debris (color variety within the sprite palette).
+    deathBurst(x, y) {
+      this.burst(x, y, '#00d0e8', 12, 3); // core
+      this.spark(x, y, '#f0f0f8', 6, 2); // sparks
+      for (let i = 0; i < 5; i++) { // small debris, longer-lived
+        const a = (i / 5) * Math.PI * 2 + 0.4;
+        add({
+          x, y,
+          vx: Math.cos(a) * 1.6,
+          vy: Math.sin(a) * 1.6 - 0.8,
+          life: 34,
+          color: i % 2 ? '#e03030' : '#8090a0',
+          size: 2,
+        });
+      }
+    },
+
+    // Step 10: checkpoint sparkle — rising ring of white/cyan pixels.
+    sparkle(x, y) {
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        add({
+          x, y,
+          vx: Math.cos(a) * 2.2,
+          vy: Math.sin(a) * 1.6 - 0.4,
+          life: 22,
+          color: i % 3 === 0 ? '#00d0e8' : '#f0f0f8',
+          size: 2,
+          g: 0.3,
+        });
+      }
+    },
+
+    // Step 10: dash trail — brief zero-gravity pixel at the trailing edge.
+    trail(x, y, color = '#00d0e8') {
+      add({ x, y, vx: 0, vy: 0, life: 12, color, size: 2, g: 0 });
+    },
+
     update() {
       for (const p of parts) {
         p.x += p.vx;
         p.y += p.vy;
-        p.vy += 0.15; // gravity
+        p.vy += 0.15 * (p.g !== undefined ? p.g : 1); // gravity (g=0: trail)
         p.vx *= 0.96; // drag
         p.life--;
       }

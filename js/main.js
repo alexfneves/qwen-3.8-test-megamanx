@@ -12,6 +12,7 @@ import { createEnemyManager } from './enemies.js';
 import { createParticles } from './particles.js';
 import { createBoss } from './boss.js';
 import { buildBossSprites } from './sprites.js';
+import { createHitStop } from './hitstop.js';
 import * as hud from './hud.js';
 
 const canvas = document.getElementById('game');
@@ -97,6 +98,10 @@ bus.on('land', () => audio.sfx('land'));
 bus.on('playerHit', () => audio.sfx('hit'));
 bus.on('enemyHit', () => audio.sfx('enemy-hit'));
 bus.on('enemyDeath', () => audio.sfx('enemy-death'));
+// Step 10 hit-stop: ~150 ms world freeze on enemy death, player hit, boss death.
+bus.on('enemyDeath', () => hitStop.trigger());
+bus.on('playerHit', () => hitStop.trigger());
+bus.on('bossDeath', () => hitStop.trigger());
 bus.on('checkpoint', () => audio.sfx('checkpoint'));
 bus.on('bossHit', () => audio.sfx('boss-hit'));
 bus.on('pause', () => audio.setMusic(null));
@@ -134,6 +139,7 @@ let boss = null;
 let camX = 0;
 let titleFrame = 0;
 let highScore = hud.loadHighScore(); // persisted best (node-safe hud module)
+let hitStop = createHitStop(); // step 10: pure counter, triggered via bus
 let checkpointHit = false; // mid-level checkpoint passed this run
 
 const playerSpawn = { x: level.spawnX, y: level.spawnY };
@@ -158,6 +164,7 @@ function startGame() {
   camX = 0;
   boss = null;
   checkpointHit = false; // reset the mid-level checkpoint each run
+  hitStop.reset();
   state = STATE.PLAYING;
   bus.emit('start'); // hook: audio agent (step 8) unlocks AudioContext here
 }
@@ -189,6 +196,10 @@ function step() {
     if (edges.pause) {
       state = STATE.PAUSED;
       bus.emit('pause');
+    } else if (hitStop.active) {
+      // Hit-stop: freeze player/enemy/boss/particle updates this step
+      // (rendering continues in render()).
+      hitStop.tick();
     } else {
       player.update({ ...input, jumpPressed: edges.jumpPressed, jumpReleased: edges.jumpReleased }, { level, bullets });
       // Boss: spawn on arena entry (checkpoint SFX); tick while active/dying.
@@ -199,12 +210,19 @@ function step() {
           particles,
           onScore: (pts) => { if (player) player.score += pts; },
         });
+        particles.sparkle(player.x + player.w / 2, player.y + 4); // step 10
         bus.emit('checkpoint', { x: player.x });
       }
       if (boss) boss.update(player);
+      // Dash trail (step 10): zero-g pixel at the trailing edge while dashing.
+      if (player.state === 'dash' && particles) {
+        particles.trail(player.x + (player.facing > 0 ? 1 : 11), player.y + 5,
+          titleFrame % 2 ? '#00d0e8' : '#f0f0f8');
+      }
       // Mid-level checkpoint (start of zone C, x=CHECKPOINT_X): power refill +
       // enemy table reset (manager recreation = SPAWN_TABLE reset; the manager
-      // exposes no in-range reset) + 'checkpoint' SFX. Arena entry stays 2nd.
+      // exposes no in-range reset) + 'checkpoint' SFX + sparkle. Arena entry
+      // stays 2nd.
       if (!checkpointHit && player.x > CHECKPOINT_X) {
         checkpointHit = true;
         hud.refillPower(player);
@@ -214,6 +232,7 @@ function step() {
           particles,
           onScore: (pts) => { if (player) player.score += pts; },
         });
+        particles.sparkle(player.x + player.w / 2, player.y + 4); // step 10
         bus.emit('checkpoint', { x: CHECKPOINT_X });
       }
       if (enemyManager) enemyManager.update(player); // moves bullets + resolves enemy/player collisions
@@ -229,6 +248,7 @@ function step() {
   } else if (state === STATE.GAMEOVER || state === STATE.VICTORY) {
     if (edges.enter) {
       state = STATE.TITLE;
+      hitStop.reset();
       audio.setMusic('title'); // music unlocked by then; calm title loop
     }
   }

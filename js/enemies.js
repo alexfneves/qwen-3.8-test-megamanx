@@ -159,7 +159,7 @@ export function hitEnemy(e, ctx) {
   if (e.hp <= 0) {
     e.dead = true;
     bus.emit('enemyDeath', { id: e.id, type: e.type, x: e.x, y: e.y, score: KILL_SCORE });
-    if (ctx.particles) ctx.particles.burst(cx, cy, '#00d0e8', 12, 3);
+    if (ctx.particles) ctx.particles.deathBurst(cx, cy); // step 10: richer burst
     if (ctx.onKill) ctx.onKill(e, KILL_SCORE);
   }
   return true;
