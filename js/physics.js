@@ -4,26 +4,26 @@
 export const TILE = 16;
 
 // Gravity & fall (px/frame, px/frame^2)
-export const GRAVITY = 0.6;
-export const FAST_FALL_GRAVITY = 1.0; // holding ↓ airborne
+export const GRAVITY = 0.42;
+export const FAST_FALL_GRAVITY = 0.72; // holding ↓ airborne
 export const MAX_FALL_SPEED = 10;
 export const MAX_FAST_FALL_SPEED = 12;
 
 // Jump
-export const JUMP_VY = -9; // initial jump velocity (up = negative)
+export const JUMP_VY = -7.2; // initial jump velocity (up = negative)
 export const JUMP_CUT_VY = -1.2; // releasing ↑ clamps vy to at least this (variable jump)
 export const COYOTE_FRAMES = 6; // jump grace frames after leaving a ledge
 
 // Horizontal
-export const WALK_SPEED = 4; // px/frame
+export const WALK_SPEED = 2.6; // px/frame
 export const DASH_SPEED = 10; // px/frame
 export const DASH_FRAMES = 12; // dash duration → 120 px
 export const DASH_TOLERANCE = 30; // px before respawn/exit point
 
 // Wall-slide
 export const WALL_SLIDE_SPEED = 1; // max fall speed while wall-sliding (px/frame)
-export const WALL_JUMP_VY = -9.4; // wall-jump (jump off wall) velocity
-export const WALL_JUMP_VX = 8; // wall-jump horizontal velocity, away from wall
+export const WALL_JUMP_VY = -7.5; // wall-jump (jump off wall) velocity
+export const WALL_JUMP_VX = 7; // wall-jump horizontal velocity, away from wall
 
 // Combat
 export const BULLET_SPEED = 6; // px/frame

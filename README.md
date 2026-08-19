@@ -35,7 +35,7 @@ Serve from the repo root (the browser needs `index.html` + `js/`). Port
 
 - **Zone A** (cols 0..96) — industrial start.
 - **Zone B** (cols 97..179) — mid canyon.
-- **The shaft** (~x 2880): a 96 px pit, 64 px deep. A normal jump (63 px)
+- **The shaft** (~x 2880): a 96 px pit, 64 px deep. A normal jump (58 px)
   cannot escape; hold ← into the wall to wall-slide, press ↑ to wall-jump.
 - **Zone C** (cols 188..233) — pre-arena runway; **mid-level checkpoint**
   at its start (x = 3008): power refill to 9 + enemy table reset.
@@ -119,12 +119,12 @@ the title. `js/hitstop.test.js` covers the counter math in Node.
 | Constant          | Value                          |
 | ----------------- | ------------------------------ |
 | Timestep          | 60 Hz, accumulator clamp 50 ms |
-| Gravity / fast-fall | 0.6 / 1.0 px/f²              |
+| Gravity / fast-fall | 0.42 / 0.72 px/f²            |
 | Max fall          | 10 px/f (12 fast-fall)         |
-| Jump              | vy = -9 → 63 px full, 1.8 px tap |
+| Jump              | vy = -7.2 → 58 px full, ~2.3 px tap |
 | Coyote            | 6 frames                       |
-| Walk / dash       | 4 px/f / 10 px/f × 12 f        |
-| Wall-jump         | vy = -9.4, vx = 8 × 16 f lock  |
+| Walk / dash       | 2.6 px/f / 10 px/f × 12 f      |
+| Wall-jump         | vy = -7.5, vx = 7 × 16 f lock  |
 | Fire cooldown     | 10 frames (6 rounds/s)         |
 | Bullets           | 6 px/f, pool of 8, life 90 f   |
 | Power / lives     | 9 units / 3 lives              |
