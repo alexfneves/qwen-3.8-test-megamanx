@@ -110,7 +110,7 @@ the title. `js/hitstop.test.js` covers the counter math in Node.
 - `js/hud.js` — score/lives/power HUD, title/pause/gameover/victory
   screens, high-score persistence (localStorage, guarded), checkpoint
   power-refill rule.
-- Tests (Node, zero DOM): `js/core-tests.js` (25 tests: engine/physics/
+- Tests (Node, zero DOM): `js/core-tests.js` (27 tests: engine/physics/
   level/player), `js/audio-tests.js`, `js/enemies.test.js`, `js/boss.test.js`,
   `js/hud.test.js`, `js/hitstop.test.js` (hit-stop counter).
 

@@ -2,7 +2,7 @@
 // Title → Playing ↔ Paused → Gameover (+ Victory stub).
 // Browser-only entry point (pure logic lives in the other modules).
 
-import { bus, createFixedTimestep, createBulletPool } from './engine.js';
+import { bus, createFixedTimestep, createBulletPool, syncPoolWithPlayerState } from './engine.js';
 import { createPlayer } from './player.js';
 import { Level, CAMERA_Y, CHECKPOINT_X } from './level.js';
 import { buildPlayerSprites, buildEnemySprites } from './sprites.js';
@@ -147,6 +147,7 @@ const playerSpawn = { x: level.spawnX, y: level.spawnY };
 function startGame() {
   // Bullet pool of 8, shared (enemies reuse it via the manager)
   bullets = createBulletPool(8, level);
+  bullets.clear(); // brand-new pool, but keep the invariant explicit
   player = createPlayer({
     level,
     x: playerSpawn.x,
@@ -201,7 +202,10 @@ function step() {
       // (rendering continues in render()).
       hitStop.tick();
     } else {
+      const wasDead = player.dead;
       player.update({ ...input, jumpPressed: edges.jumpPressed, jumpReleased: edges.jumpReleased }, { level, bullets });
+      // Player death / respawn: never let shots persist from the old spot.
+      syncPoolWithPlayerState(bullets, wasDead, player.dead);
       // Boss: spawn on arena entry (checkpoint SFX); tick while active/dying.
       if (!boss && player.x + player.w >= level.arenaX) {
         boss = createBoss({

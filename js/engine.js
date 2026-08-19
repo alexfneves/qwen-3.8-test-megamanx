@@ -134,6 +134,16 @@ export function createBulletPool(size = 8, world = null) {
 }
 
 // ---------------------------------------------------------------------------
+// Shared-bullet-pool lifecycle (player death sync)
+// Called by main.js on every PLAYING step with the player's dead flag before
+// and after the update; clears the shared pool on the alive→dead transition
+// (shots must not persist from the death spot) and on respawn (dead→alive).
+// ---------------------------------------------------------------------------
+export function syncPoolWithPlayerState(pool, wasDead, isDead) {
+  if (pool && wasDead !== isDead) pool.clear();
+}
+
+// ---------------------------------------------------------------------------
 // Collision movement against a solid-query world.
 // world: { solidAt(x, y) } pixel-space point query.
 // Moves the body by (vx, vy) in substeps so fast bodies (dash = 10 px/frame)

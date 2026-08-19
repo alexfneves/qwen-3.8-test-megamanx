@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { AABB } from './engine.js';
+import { AABB, createBulletPool, syncPoolWithPlayerState } from './engine.js';
 import {
   substepsForVelocity,
   DASH_SPEED,
@@ -13,7 +13,41 @@ import {
 } from './physics.js';
 import { Level } from './level.js';
 import { createPlayer, PLAYER_H } from './player.js';
-import { BULLET_DIR, createBulletPool } from './engine.js';
+import { BULLET_DIR } from './engine.js';
+
+// ---------------------------------------------------------------------------
+// Bullet pool <-> player death sync (main.js calls syncPoolWithPlayerState on
+// every PLAYING step with the dead-flag before/after the player update)
+// ---------------------------------------------------------------------------
+test('bullet pool cleared on the alive->dead transition (no shots persist from the death spot)', () => {
+  const pool = createBulletPool(8, lv);
+  const p = playerOnFloor();
+  const w = countingWorld();
+  pool.fire(500, 138, BULLET_DIR.RIGHT);
+  pool.fire(520, 138, BULLET_DIR.RIGHT);
+  assert.equal(pool.bullets.filter((b) => b.active).length, 2);
+  p.power = 1;
+  const wasDead = p.dead;
+  p.hurt(); // power -> 0 -> die
+  syncPoolWithPlayerState(pool, wasDead, p.dead);
+  assert.equal(p.dead, true);
+  assert.equal(pool.bullets.filter((b) => b.active).length, 0, 'pool emptied on death');
+});
+
+test('bullet pool cleared on the dead->alive respawn transition and on startGame', () => {
+  const pool = createBulletPool(8, lv);
+  const p = playerOnFloor();
+  const w = countingWorld();
+  p.power = 1;
+  const wasDead = p.dead;
+  p.hurt(); // die
+  syncPoolWithPlayerState(pool, wasDead, p.dead);
+  // In-flight shots mid-death-animation vanish at respawn too.
+  pool.fire(500, 100, BULLET_DIR.LEFT);
+  assert.equal(pool.bullets.filter((b) => b.active).length, 1);
+  syncPoolWithPlayerState(pool, true, false); // dead -> alive
+  assert.equal(pool.bullets.filter((b) => b.active).length, 0, 'pool emptied on respawn');
+});
 
 // ---------------------------------------------------------------------------
 // AABB overlap
