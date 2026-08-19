@@ -30,6 +30,11 @@ export const SHAFT_PIT_COLS = [180, 186]; // wall col .. last pit col
 export const ARENA_START_COL = 234;
 export const ARENA_COLS = 40; // 640 px
 export const ARENA_END_COL = ARENA_START_COL + ARENA_COLS - 1; // 273
+// Step 9 (HUD/states): mid-level checkpoint = start of zone C (col 188),
+// just past the shaft. Crossing it refills the player's power to 9,
+// recreates the enemy manager (resets the SPAWN_TABLE) and emits
+// 'checkpoint'. The boss arena entry is the second checkpoint.
+export const CHECKPOINT_X = 188 * TILE; // 3008 px
 
 function buildTilemap() {
   const rows = Array.from({ length: ROWS }, () => new Array(COLS).fill('.'));

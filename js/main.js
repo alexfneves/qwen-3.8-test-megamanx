@@ -4,14 +4,15 @@
 
 import { bus, createFixedTimestep, createBulletPool } from './engine.js';
 import { createPlayer } from './player.js';
-import { Level, CAMERA_Y } from './level.js';
-import { buildPlayerSprites, buildEnemySprites, drawText } from './sprites.js';
+import { Level, CAMERA_Y, CHECKPOINT_X } from './level.js';
+import { buildPlayerSprites, buildEnemySprites } from './sprites.js';
 import { BULLET_DIR } from './engine.js';
 import audio from './audio.js';
 import { createEnemyManager } from './enemies.js';
 import { createParticles } from './particles.js';
 import { createBoss } from './boss.js';
 import { buildBossSprites } from './sprites.js';
+import * as hud from './hud.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -103,12 +104,21 @@ bus.on('unpause', () => audio.setMusic('stage'));
 bus.on('victory', () => {
   audio.setMusic(null);
   audio.sfx('victory');
+  commitHighScore();
   state = STATE.VICTORY; // boss emits victory after its death flash
 });
 bus.on('gameOver', () => {
   audio.setMusic(null);
   audio.sfx('gameover');
+  commitHighScore();
 });
+
+// High score: persist the best at gameover/victory (node-safe hud module).
+function commitHighScore() {
+  if (!player) return;
+  highScore = hud.updateHighScore(highScore, player.score);
+  hud.saveHighScore(highScore);
+}
 
 // ---------------------------------------------------------------------------
 // Game state
@@ -123,6 +133,8 @@ let particles = null;
 let boss = null;
 let camX = 0;
 let titleFrame = 0;
+let highScore = hud.loadHighScore(); // persisted best (node-safe hud module)
+let checkpointHit = false; // mid-level checkpoint passed this run
 
 const playerSpawn = { x: level.spawnX, y: level.spawnY };
 
@@ -145,6 +157,7 @@ function startGame() {
   });
   camX = 0;
   boss = null;
+  checkpointHit = false; // reset the mid-level checkpoint each run
   state = STATE.PLAYING;
   bus.emit('start'); // hook: audio agent (step 8) unlocks AudioContext here
 }
@@ -189,6 +202,20 @@ function step() {
         bus.emit('checkpoint', { x: player.x });
       }
       if (boss) boss.update(player);
+      // Mid-level checkpoint (start of zone C, x=CHECKPOINT_X): power refill +
+      // enemy table reset (manager recreation = SPAWN_TABLE reset; the manager
+      // exposes no in-range reset) + 'checkpoint' SFX. Arena entry stays 2nd.
+      if (!checkpointHit && player.x > CHECKPOINT_X) {
+        checkpointHit = true;
+        hud.refillPower(player);
+        enemyManager = createEnemyManager({
+          level,
+          bullets,
+          particles,
+          onScore: (pts) => { if (player) player.score += pts; },
+        });
+        bus.emit('checkpoint', { x: CHECKPOINT_X });
+      }
       if (enemyManager) enemyManager.update(player); // moves bullets + resolves enemy/player collisions
       if (particles) particles.update();
       updateCamera();
@@ -225,7 +252,8 @@ function render() {
   level.drawTiles(ctx, cx, camY);
 
   if (state === STATE.TITLE) {
-    drawTitle();
+    level.drawBackground(ctx, (titleFrame * 2) % 4512 * 0.25);
+    hud.renderTitle(ctx, titleFrame, highScore);
     return;
   }
 
@@ -252,8 +280,8 @@ function render() {
   // Particles
   if (particles) particles.render(ctx, cx, camY);
 
-  // HUD placeholder (step 9 replaces with the full HUD)
-  drawHUD();
+  // Full HUD (step 9): top 32px strip + power bar while PLAYING.
+  hud.renderHud(ctx, player);
 
   // Boss death: white full-screen flash while the boss counts down.
   if (boss && boss.deathFlash > 0) {
@@ -261,48 +289,16 @@ function render() {
     ctx.fillRect(0, 0, 384, 216);
   }
 
+  // State screens (step 9): pause / gameover / victory overlays.
   if (state === STATE.PAUSED) {
-    ctx.fillStyle = 'rgba(0,0,8,0.5)';
-    ctx.fillRect(0, 0, 384, 216);
-    blinkText('PAUSE', 138, 100, '#f0f0f8');
+    hud.renderPause(ctx);
   } else if (state === STATE.GAMEOVER) {
-    ctx.fillStyle = 'rgba(0,0,8,0.6)';
-    ctx.fillRect(0, 0, 384, 216);
-    blinkText('GAMEOVER', 126, 96, '#e03030');
-    blinkText('PRESS ENTER', 142, 120, '#f0f0f8');
+    hud.renderGameOver(ctx, titleFrame, player ? player.score : 0);
   } else if (state === STATE.VICTORY) {
-    ctx.fillStyle = 'rgba(0,8,16,0.6)';
-    ctx.fillRect(0, 0, 384, 216);
-    blinkText('VICTORY', 134, 96, '#00d0e8');
+    hud.renderVictory(ctx, titleFrame, player ? player.score : 0);
   }
 }
 
-function drawHUD() {
-  if (!player) return;
-  // Top 32px strip, wired to the player
-  ctx.fillStyle = 'rgba(0,0,10,0.55)';
-  ctx.fillRect(0, 0, 384, 32);
-  drawText(ctx, `LIVES:${player.lives}`, 8, 8, '#f0f0f8');
-  drawText(ctx, `PWR:${player.power}/9`, 110, 8, '#00d0e8');
-  drawText(ctx, `SCORE:${String(player.score).padStart(6, '0')}`, 216, 8, '#f0f0f8');
-  // Power pips
-  for (let i = 0; i < 9; i++) {
-    ctx.fillStyle = i < player.power ? '#00d0e8' : '#203048';
-    ctx.fillRect(8 + i * 10, 22, 8, 6);
-  }
-}
 
-function blinkText(str, x, y, color) {
-  if ((titleFrame >> 4) % 2 === 0) drawText(ctx, str, x, y, color);
-}
-
-function drawTitle() {
-  level.drawBackground(ctx, (titleFrame * 2) % 4512 * 0.25);
-  drawText(ctx, 'MEGAMANX', 122, 40, '#00d0e8');
-  drawText(ctx, 'DEMO', 162, 64, '#8090a0');
-  if ((titleFrame >> 4) % 2 === 0) drawText(ctx, 'PRESS ENTER', 142, 104, '#f0f0f8');
-  drawText(ctx, 'ARROWS MOVE  Z SHOOT  X DASH', 68, 150, '#8090a0');
-  drawText(ctx, 'UP JUMP  DOWN SLIDE  P PAUSE', 58, 170, '#8090a0');
-}
 
 requestAnimationFrame(frame);
