@@ -31,7 +31,7 @@ export const ENEMY_STATS = {
   // armored walker: 3 hits, no melee, no shots
   tank: { w: 16, h: 14, hp: 3, speed: 0.8, patrolRange: 48, melee: false },
   // flyer: hover -> horizontal dash-charge (8px/f) -> recover, 2 HP
-  jet: { w: 14, h: 10, hp: 2, speed: 8, melee: true, hoverFrames: 90, chargeFrames: 24, recoverFrames: 20, range: 160 },
+  jet: { w: 14, h: 10, hp: 2, speed: 8, melee: true, hoverFrames: 90, chargeFrames: 24, recoverFrames: 20, range: 256 },
 };
 
 export const KILL_SCORE = 1000;
@@ -232,6 +232,8 @@ function tickJet(e, player, ctx) {
         e.stateTimer = 0;
         e.dir = player.x + player.w / 2 < e.x + e.w / 2 ? -1 : 1;
         e.facing = e.dir;
+        e.vx = e.dir * s.speed;   // dash velocity set at the hover->charge transition
+        e.vy = 0;
       }
       break;
     }
@@ -307,7 +309,10 @@ export function createEnemyManager({ level, bullets, particles, onScore }) {
       // 1) AI tick (movement / firing). Enemy shots are tagged with owner.
       for (const e of enemies) if (!e.dead) tickEnemy(e, player, ctx);
 
-      // 2) Bullets: player bullets (no owner) hit enemies; tagged enemy
+      // 2) Move the shared bullet pool (player + enemy shots).
+      bullets.update();
+
+      // 3) Bullets: player bullets (no owner) hit enemies; tagged enemy
       //    bullets hit the player (only while the shooter is alive).
       for (const b of bullets.bullets) {
         if (!b.active) continue;
@@ -329,7 +334,7 @@ export function createEnemyManager({ level, bullets, particles, onScore }) {
         }
       }
 
-      // 3) Melee contact (tank: no melee). player.hurt() handles invuln.
+      // 4) Melee contact (tank: no melee). player.hurt() handles invuln.
       for (const e of enemies) {
         if (e.dead || !ENEMY_STATS[e.type].melee) continue;
         if (player && !player.dead && AABB.overlaps(e, player) && player.hurt()) {

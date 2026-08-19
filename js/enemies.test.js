@@ -191,8 +191,8 @@ test('tank takes 3 hits to kill and has no melee', () => {
 // Jet: hover -> charge -> recover -> hover state machine
 // ---------------------------------------------------------------------------
 test('jet: hover (90f) -> charge (24f at 8px/f) -> recover (20f) -> hover', () => {
-  const e = createEnemy('jet', 1600, 134, lv); // homeY = 124
-  const p = fakePlayer(1700, 128);
+  const e = createEnemy('jet', 1400, 134, lv); // homeY = 124, open run (no platform until x 1680)
+  const p = fakePlayer(1500, 128);
   const ctx = recCtx();
   for (let i = 0; i < 90; i++) tickEnemy(e, p, ctx);
   assert.equal(e.state, 'charge');
@@ -306,13 +306,23 @@ test('manager: enemy bullets hurt the player; player bullets do not', () => {
 });
 
 test('manager: player bullets hit enemies (score 100 per hit + 1000 per kill)', () => {
-  const { manager, scores } = mgr();
+  const pool = createBulletPool(8, lv);
+  const scores = [];
+  const manager = createEnemyManager({
+    level: lv,
+    bullets: pool,
+    particles: createParticles(),
+    onScore: (pts) => scores.push(pts),
+  });
   manager.enemies.length = 0;
   const slug = createEnemy('slug', 1952, 144, lv);
   manager.enemies.push(slug);
   const p = fakePlayer(1952 + 200, 128); // far away: no contact, no enemy fire
-  const b = manager['bullets']; // no — fire via the pool directly
-  throw new Error('unreachable');
+  // Two player bullets (no owner) fired LEFT at the slug's body row (138).
+  pool.fire(2000, 138, BULLET_DIR.LEFT);
+  pool.fire(2000, 138, BULLET_DIR.LEFT);
+  for (let i = 0; i < 200; i++) manager.update(p);
+  assert.deepEqual(scores, [100, 100, 1000]);
 });
 
 test('manager: melee contact hurts the player; tank has no contact damage', () => {
