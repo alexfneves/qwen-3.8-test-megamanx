@@ -10,6 +10,8 @@ import { BULLET_DIR } from './engine.js';
 import audio from './audio.js';
 import { createEnemyManager } from './enemies.js';
 import { createParticles } from './particles.js';
+import { createBoss } from './boss.js';
+import { buildBossSprites } from './sprites.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -18,6 +20,7 @@ ctx.imageSmoothingEnabled = false;
 const level = new Level();
 const sprites = buildPlayerSprites();
 const enemySprites = buildEnemySprites();
+const bossSprites = buildBossSprites();
 
 // ---------------------------------------------------------------------------
 // Fixed-timestep loop (60 Hz, accumulator clamped at 50 ms)
@@ -94,11 +97,13 @@ bus.on('playerHit', () => audio.sfx('hit'));
 bus.on('enemyHit', () => audio.sfx('enemy-hit'));
 bus.on('enemyDeath', () => audio.sfx('enemy-death'));
 bus.on('checkpoint', () => audio.sfx('checkpoint'));
+bus.on('bossHit', () => audio.sfx('boss-hit'));
 bus.on('pause', () => audio.setMusic(null));
 bus.on('unpause', () => audio.setMusic('stage'));
 bus.on('victory', () => {
   audio.setMusic(null);
   audio.sfx('victory');
+  state = STATE.VICTORY; // boss emits victory after its death flash
 });
 bus.on('gameOver', () => {
   audio.setMusic(null);
@@ -115,6 +120,7 @@ let player = null;
 let bullets = null;
 let enemyManager = null;
 let particles = null;
+let boss = null;
 let camX = 0;
 let titleFrame = 0;
 
@@ -138,6 +144,7 @@ function startGame() {
     onScore: (pts) => { if (player) player.score += pts; },
   });
   camX = 0;
+  boss = null;
   state = STATE.PLAYING;
   bus.emit('start'); // hook: audio agent (step 8) unlocks AudioContext here
 }
@@ -171,6 +178,17 @@ function step() {
       bus.emit('pause');
     } else {
       player.update({ ...input, jumpPressed: edges.jumpPressed, jumpReleased: edges.jumpReleased }, { level, bullets });
+      // Boss: spawn on arena entry (checkpoint SFX); tick while active/dying.
+      if (!boss && player.x + player.w >= level.arenaX) {
+        boss = createBoss({
+          level,
+          bullets,
+          particles,
+          onScore: (pts) => { if (player) player.score += pts; },
+        });
+        bus.emit('checkpoint', { x: player.x });
+      }
+      if (boss) boss.update(player);
       if (enemyManager) enemyManager.update(player); // moves bullets + resolves enemy/player collisions
       if (particles) particles.update();
       updateCamera();
@@ -225,6 +243,9 @@ function render() {
   // Enemies
   if (enemyManager) enemyManager.render(ctx, cx, camY, enemySprites);
 
+  // Boss
+  if (boss) boss.render(ctx, cx, camY, bossSprites);
+
   // Player
   if (player) player.render(ctx, cx, camY, sprites);
 
@@ -233,6 +254,12 @@ function render() {
 
   // HUD placeholder (step 9 replaces with the full HUD)
   drawHUD();
+
+  // Boss death: white full-screen flash while the boss counts down.
+  if (boss && boss.deathFlash > 0) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 384, 216);
+  }
 
   if (state === STATE.PAUSED) {
     ctx.fillStyle = 'rgba(0,0,8,0.5)';
