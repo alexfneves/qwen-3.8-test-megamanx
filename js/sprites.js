@@ -345,6 +345,179 @@ export function buildEnemySprites() {
 }
 
 // ---------------------------------------------------------------------------
+// Boss sprites (step 7): N-7 N-7, 96×72 tank.
+// Art is 48×36 and drawn 2x by boss.render (imageSmoothing off → crisp).
+// 3 phase poses (P1 barrel level, P2 barrel raised, P3 enraged), core
+// weak point art + shared saw art. Hit flash is a white overlay in
+// boss.render (same convention as enemies).
+// ---------------------------------------------------------------------------
+const BOSS_P1 = [
+  '................................................',
+  '................................................',
+  '................................................',
+  '................................................',
+  '....................KKKKKKKK....................',
+  '...................KNNNNNNNNK...................',
+  '..................KNNNNNNNNNNK..................',
+  '.................KNNSSSSSSSSNNK..KSSSK..........',
+  '.................KSCSSSSSSSSCSK..KSSSK..........',
+  '..................KNNNNNNNNNNK..................',
+  '..................KNNNNNNNNNNK..................',
+  '................KSSSSSSSSSSSSSSK................',
+  '..............KSSSSSSSSSSSSSSSSSSK..............',
+  '............KSSSSSSSSSSSSSSSSSSSSSSK............',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCWWWWCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCWWWWCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '...........KSSSSSSSSSSSSSSSSSSSSSSSSK...........',
+  '........KNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNK........',
+  '........KNNNKNNNKNNNKNNNKNNNKNNNKNNNKNNK........',
+  '........KNNNKNNNKNNNKNNNKNNNKNNNKNNNKNNK........',
+  '........KNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNK........',
+  '.........KKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.........',
+  '................................................',
+];
+const BOSS_P2 = [
+  '................................................',
+  '................................................',
+  '................................................',
+  '................................................',
+  '..................KNNNNNNNNNNK..................',
+  '.................KNNSSSSSSSSNNK.................',
+  '.................KSCSSSSSSSSCSK.................',
+  '.................KNNNNNNNNNNNNK.................',
+  '.................KNNNNNNNNNNNNK.................',
+  '.................KNNNNNNNNNNNNK.................',
+  '.................KNNNNNNNNNNNNK.................',
+  '................KSSSSSSSSSSSSSSK................',
+  '..............KSSSSSSSSSSSSSSSSSSK..............',
+  '............KSSSSSSSSSSSSSSSSSSSSSSK............',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCWWWWCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCWWWWCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '...........KSSSSSSSSSSSSSSSSSSSSSSSSK...........',
+  '........KNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNK........',
+  '........KNNNKNNNKNNNKNNNKNNNKNNNKNNNKNNK........',
+  '........KNNNKNNNKNNNKNNNKNNNKNNNKNNNKNNK........',
+  '........KNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNK........',
+  '.........KKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.........',
+  '................................................',
+];
+const BOSS_P3 = [
+  '................................................',
+  '................................................',
+  '................................................',
+  '................................................',
+  '..................KNNNNNNNNNNK..................',
+  '.................KNNSSSSSSSSNNK.................',
+  '.................KRRSSSSSSSSSRK.................',
+  '.................KNNNNNNNNNNNNK.................',
+  '.................KNNNNNNNNNNNNK.................',
+  '.................KNNNNNNNNNNNNK.................',
+  '.................KNNNNNNNNNNNNK.................',
+  '................KSSSSSSSSSSSSSSK................',
+  '..............KSSSSSSSSSSSSSSSSSSK..............',
+  '............KSSSSSSSSSSSSSSSSSSSSSSK............',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCRRRRCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCRRRRCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSKCCCCCCKSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '..........KSSSSSSSSSSSSSSSSSSSSSSSSSSK..........',
+  '...........KSSSSSSSSSSSSSSSSSSSSSSSSK...........',
+  '........KNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNK........',
+  '........KNNNRNNNRNNNRNNNRNNNRNNNRNNNRNNK........',
+  '........KNNNRNNNRNNNRNNNRNNNRNNNRNNNRNNK........',
+  '........KNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNK........',
+  '.........KKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.........',
+  '................................................',
+];
+const BOSS_CORE = [
+  'KKKKKKKKKKKKKKKK',
+  'KCCCCCCCCCCCCCCK',
+  'KCWWWWWWWWWWWWCK',
+  'KCWKKKKKKKKKKWCK',
+  'KCWKCCCCCCCKKWCK',
+  'KCWKCCCCCCCKKWCK',
+  'KCWKCCCCCCCKKWCK',
+  'KCWKCCCCCCCKKWCK',
+  'KCWKCCCCCCCKKWCK',
+  'KCWKCCCCCCCKKWCK',
+  'KCWKCCCCCCCKKWCK',
+  'KCWKCCCCCCCKKWCK',
+  'KCWKKKKKKKKKKWCK',
+  'KCWWWWWWWWWWWWCK',
+  'KCCCCCCCCCCCCCCK',
+  'KKKKKKKKKKKKKKKK',
+];
+const BOSS_SAW = [
+  '.....KKKK.....',
+  '...KKSSSSKK...',
+  '..KSSSSSSSSK..',
+  '.KSSSSSSSSSSK.',
+  '.KSSSSSSSSSSK.',
+  'KSSSSSSSSSSSSK',
+  'KSSSSSWWSSSSSK',
+  'KSSSSSWWSSSSSK',
+  'KSSSSSSSSSSSSK',
+  '.KSSSSSSSSSSK.',
+  '.KSSSSSSSSSSK.',
+  '..KSSSSSSSSK..',
+  '...KKSSSSKK...',
+  '.....KKKK.....',
+];
+
+export const BOSS_POSES = {
+  1: BOSS_P1,
+  2: BOSS_P2,
+  3: BOSS_P3,
+};
+
+export function buildBossSprites() {
+  if (typeof document === 'undefined') return null;
+  return {
+    BOSS_POSES: Object.fromEntries(
+      Object.entries(BOSS_POSES).map(([k, rows]) => [k, makeCanvas(rows)])
+    ),
+    bossCore: makeCanvas(BOSS_CORE),
+    bossSaw: makeCanvas(BOSS_SAW),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // 8×8 pixel font: digits 0-9, letters A-Z, and ':'.
 // No canvas fillText anywhere — HUD text is blitted from these glyphs.
 // ---------------------------------------------------------------------------
@@ -391,6 +564,9 @@ export const FONT = {
 // Validate all sprite data at import time (pure; runs in Node too).
 for (const [k, rows] of Object.entries(PLAYER_POSES)) validate(rows, `pose:${k}`);
 for (const [k, rows] of Object.entries(ENEMY_POSES)) validate(rows, `enemy:${k}`);
+for (const [k, rows] of Object.entries(BOSS_POSES)) validate(rows, `boss:${k}`);
+validate(BOSS_CORE, 'boss:core');
+validate(BOSS_SAW, 'boss:saw');
 for (const [ch, rows] of Object.entries(FONT)) validateFont(rows, `font:${ch}`);
 
 // Tinted glyph cache (per color) — built lazily in the browser.
