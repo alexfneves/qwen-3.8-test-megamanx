@@ -120,6 +120,10 @@ export function createBulletPool(size = 8, world = null) {
       // it damage the player (self-damage, worst right after a death/respawn
       // when clear() deactivates slots but leaves their owner tags behind).
       b.owner = undefined;
+      // Reset any lingering homing flag: a slot that held a boss homing slug
+      // would otherwise keep homing=true and re-aim the player's own bullets
+      // at Megaman on every subsequent frame.
+      b.homing = false;
       return b;
     },
     update() {

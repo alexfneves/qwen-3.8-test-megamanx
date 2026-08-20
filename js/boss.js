@@ -131,7 +131,6 @@ export function createBoss({ level, bullets, particles, onScore }) {
       makeSaw(level.arenaBossX - 96, feetY),
       makeSaw(level.arenaBossX + 96, feetY),
     ],
-    shots: [], // live boss bullets (owner === BOSS_OWNER)
   };
 
   // ------------------------------------------------------------------
@@ -157,7 +156,6 @@ export function createBoss({ level, bullets, particles, onScore }) {
     const b = bullets.fire(pos.x, pos.y, dir);
     b.owner = BOSS_OWNER;
     b.homing = !!homing; // explicit: pool slots are reused and stale flags linger
-    boss.shots.push(b);
     return b;
   }
 
@@ -188,8 +186,9 @@ export function createBoss({ level, bullets, particles, onScore }) {
     boss.deathFlash = s.deathFlash;
     boss.orbit = null; // armor saws despawn with the tank
     for (const w of boss.saws) w.dead = true;
-    for (const b of boss.shots) b.active = false;
-    boss.shots = [];
+    for (const b of bullets.bullets) {
+      if (b.active && b.owner === BOSS_OWNER) b.active = false;
+    }
     if (onScore) onScore(BOSS_SCORE);
     bus.emit('bossDeath', { x: boss.x, y: boss.y, score: BOSS_SCORE });
   }
@@ -282,7 +281,8 @@ export function createBoss({ level, bullets, particles, onScore }) {
     // --- Homing: re-aim slug bullets (speed 3) at the player each frame
     if (alive) {
       const px = player.x + player.w / 2, py = player.y + player.h / 2;
-      for (const b of boss.shots) {
+      for (let i = 0; i < bullets.bullets.length; i++) {
+        const b = bullets.bullets[i];
         if (!b.active || !b.homing) continue;
         const d = Math.hypot(px - b.x, py - b.y) || 1;
         b.vx = ((px - b.x) / d) * s.slug.speed;
@@ -323,8 +323,9 @@ export function createBoss({ level, bullets, particles, onScore }) {
 
     // --- Boss bullets vs player
     if (alive) {
-      for (const b of boss.shots) {
-        if (!b.active) continue;
+      for (let i = 0; i < bullets.bullets.length; i++) {
+        const b = bullets.bullets[i];
+        if (!b.active || b.owner !== BOSS_OWNER) continue;
         const box = { x: b.x - 1, y: b.y - 1, w: 3, h: 3 };
         if (AABB.overlaps(box, player)) {
           b.active = false;
@@ -407,5 +408,21 @@ export function createBoss({ level, bullets, particles, onScore }) {
   boss.coreBox = () => coreBoxOf(boss);
   boss.bodyBox = () => bodyBoxOf(boss);
   boss.applyHit = () => applyHit();
+
+  // Live boss bullets (owner === BOSS_OWNER). The shared 8-slot bullet pool
+  // recycles slot objects, so we never cache live references (that reintroduced
+  // the stale-homing self-hit bug): derive them from the pool on access.
+  Object.defineProperty(boss, 'shots', {
+    configurable: true,
+    get() {
+      const out = [];
+      for (let i = 0; i < bullets.bullets.length; i++) {
+        const b = bullets.bullets[i];
+        if (b.active && b.owner === BOSS_OWNER) out.push(b);
+      }
+      return out;
+    },
+  });
+
   return boss;
 }
