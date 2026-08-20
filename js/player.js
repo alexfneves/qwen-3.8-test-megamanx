@@ -12,6 +12,7 @@ import {
   WALK_SPEED,
   DASH_SPEED,
   DASH_FRAMES,
+  DASH_COOLDOWN,
   substepsForVelocity,
   applyGravity,
   jumpCut,
@@ -53,6 +54,7 @@ export function createPlayer({
     pose: 'idle',
     runFrame: 0,
     dashTime: 0,
+    dashCd: 0,
     dashDir: 1,
     wallJumpTime: 0, // frames remaining in the wall-jump launch (vx locked)
     wallJumpVX: 0,
@@ -132,6 +134,7 @@ export function createPlayer({
     p.power = p.powerMax;
     p.invuln = 90; // grace after respawn
     p.dashTime = 0;
+    p.dashCd = 0;
     p.fireCd = 0;
     p.wallJumpTime = 0;
     p.state = 'idle';
@@ -162,19 +165,28 @@ export function createPlayer({
 
     // ---- Horizontal
     const inputDir = (input.left ? -1 : 0) + (input.right ? 1 : 0);
-    if (p.wallJumpTime > 0) {
-      // Wall-jump launch: vx locked for a few frames (can't steer or dash).
-      p.vx = p.wallJumpVX;
-      p.wallJumpTime--;
-    } else if (p.dashTime > 0) {
-      p.vx = p.dashDir * DASH_SPEED;
-      p.dashTime--;
-    } else if (input.dash && p.grounded && inputDir !== 0) {
-      // Dash start (grounded + direction held)
+    if (p.dashTime > 0) {
+      // DASHING — locked in the dash direction. Horizontal only, ignores left/right input.
+      if (input.dash) {
+        p.dashTime--;
+        p.vx = p.facing * DASH_SPEED;
+      } else {
+        p.dashTime = 0;       // releasing the dash button stops the dash immediately
+        p.dashCd = DASH_COOLDOWN;
+        p.vx = 0;
+      }
+    } else if (p.dashCd > 0) {
+      p.dashCd--;
+      if (inputDir !== 0) { p.vx = inputDir * WALK_SPEED; p.facing = inputDir; }
+      else p.vx = 0;
+    } else if (input.dash && (p.grounded || p.coyote > 0)) {
+      // Dash start: held + grounded (or coyote). Facing is the dash direction;
+      // holding left/right only sets the facing, the dash drives it.
+      if (inputDir !== 0) p.facing = inputDir;
       p.dashTime = DASH_FRAMES;
-      p.dashDir = inputDir;
+      p.dashCd = 0;
       bus.emit('dash');
-      p.vx = p.dashDir * DASH_SPEED;
+      p.vx = p.facing * DASH_SPEED;
     } else if (inputDir !== 0) {
       p.vx = inputDir * WALK_SPEED;
       p.facing = inputDir;
