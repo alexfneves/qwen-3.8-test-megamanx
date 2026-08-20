@@ -409,16 +409,21 @@ export function createBoss({ level, bullets, particles, onScore }) {
   boss.bodyBox = () => bodyBoxOf(boss);
   boss.applyHit = () => applyHit();
 
-  // Live boss bullets (owner === BOSS_OWNER). The shared 8-slot bullet pool
-  // recycles slot objects, so we never cache live references (that reintroduced
-  // the stale-homing self-hit bug): derive them from the pool on access.
+  // Live boss-owned bullets (owner === BOSS_OWNER). The shared 8-slot
+  // bullet pool recycles slot objects, so we never cache live references
+  // (that reintroduced the stale-homing self-hit bug): derive them from the
+  // pool on access by owner. We do NOT filter on `active` here: tests, and the
+  // boss-death despawn loop, need to see shots that have already finished.
+  // The homing loop and the vs-player loop in update() gate on `active` and
+  // `homing` themselves, so a finished bullet is never re-aimed or applied
+  // (and engine.resetReuse clears `homing`/`owner` on every fire).
   Object.defineProperty(boss, 'shots', {
     configurable: true,
     get() {
       const out = [];
       for (let i = 0; i < bullets.bullets.length; i++) {
         const b = bullets.bullets[i];
-        if (b.active && b.owner === BOSS_OWNER) out.push(b);
+        if (b.owner === BOSS_OWNER) out.push(b);
       }
       return out;
     },
