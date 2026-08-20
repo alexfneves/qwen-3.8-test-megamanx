@@ -408,5 +408,21 @@ export function createBoss({ level, bullets, particles, onScore }) {
   boss.coreBox = () => coreBoxOf(boss);
   boss.bodyBox = () => bodyBoxOf(boss);
   boss.applyHit = () => applyHit();
+
+  // Live boss bullets (owner === BOSS_OWNER). The shared 8-slot bullet pool
+  // recycles slot objects, so we never cache live references (that reintroduced
+  // the stale-homing self-hit bug): derive them from the pool on access.
+  Object.defineProperty(boss, 'shots', {
+    configurable: true,
+    get() {
+      const out = [];
+      for (let i = 0; i < bullets.bullets.length; i++) {
+        const b = bullets.bullets[i];
+        if (b.active && b.owner === BOSS_OWNER) out.push(b);
+      }
+      return out;
+    },
+  });
+
   return boss;
 }
