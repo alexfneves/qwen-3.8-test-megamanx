@@ -193,16 +193,16 @@ test('tank takes 3 hits to kill and has no melee', () => {
 // ---------------------------------------------------------------------------
 // Jet: hover -> charge -> recover -> hover state machine
 // ---------------------------------------------------------------------------
-test('jet: hover (90f) -> charge (24f at 8px/f) -> recover (20f) -> hover', () => {
+test('jet: hover (90f) -> charge (24f at 4px/f) -> recover (20f) -> hover', () => {
   const e = createEnemy('jet', 1400, 134, lv); // homeY = 124, open run (no platform until x 1680)
   const p = fakePlayer(1500, 128);
   const ctx = recCtx();
   for (let i = 0; i < 90; i++) tickEnemy(e, p, ctx);
   assert.equal(e.state, 'charge');
-  assert.equal(e.vx, 8, 'dash speed');
+  assert.equal(e.vx, 4, 'dash speed');
   const x0 = e.x;
   for (let i = 0; i < 24; i++) tickEnemy(e, p, ctx);
-  assert.ok(Math.abs(e.x - x0 - 192) < 0.01, `dash distance ${e.x - x0}`);
+  assert.ok(Math.abs(e.x - x0 - 96) < 0.01, `dash distance ${e.x - x0}`);
   assert.equal(e.state, 'recover');
   for (let i = 0; i < 20; i++) tickEnemy(e, p, ctx);
   assert.equal(e.state, 'hover');

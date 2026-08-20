@@ -22,9 +22,9 @@ Serve from the repo root (the browser needs `index.html` + `js/`). Port
 | ------- | --------------------------------------------------------- |
 | ← / →  | Move (wall-slide when holding into a wall while falling)  |
 | ↑       | Jump / wall-jump (variable height — release to cut)       |
-| ↓       | Fast-fall / in-air slide; on the ground aims shots down   |
-| Z       | Shoot (hold = 6 rounds/s)                                 |
-| X       | Dash (airborne, 10 px/frame for 12 frames)                |
+| ↓       | Fast-fall / in-air slide                                  |
+| Z       | Shoot sideways only (hold = 6 rounds/s)                   |
+| X       | Dash (grounded, 10 px/frame for 12 frames)                |
 | Enter   | Start / restart (title, gameover, victory)                |
 | P       | Pause / unpause                                           |
 | M       | Mute audio                                                |
@@ -93,8 +93,8 @@ the title. `js/hitstop.test.js` covers the counter math in Node.
   tileAt(tx, ty)`, spawn/camera helpers, zone detection, per-zone tile
   skins + 2–3-layer parallax backgrounds (`ZONE_BG` patterns).
 - `js/player.js` — state machine (`idle | run | dash | slide | wallslide |
-  jump | dead`) with a shoot sub-pose (`shootR/L/U/D`); `update(input,
-  world)`.
+  jump | dead`) with a sideways-only shoot sub-pose (`shootR` art, flipped
+  for left-facing shots); `update(input, world)`.
 - `js/enemies.js` — enemy manager (spawn table, per-type AI, scoring,
   particle hooks).
 - `js/boss.js` — N-7 N-7 three-phase FSM (sweep shots → homing slugs →
@@ -123,7 +123,7 @@ the title. `js/hitstop.test.js` covers the counter math in Node.
 | Max fall          | 10 px/f (12 fast-fall)         |
 | Jump              | vy = -7.2 → 58 px full, ~2.3 px tap |
 | Coyote            | 6 frames                       |
-| Walk / dash       | 2.6 px/f / 10 px/f × 12 f      |
+| Walk / dash       | 2.0 px/f / 10 px/f × 12 f      |
 | Wall-jump         | vy = -7.5, vx = 7 × 16 f lock  |
 | Fire cooldown     | 10 frames (6 rounds/s)         |
 | Bullets           | 6 px/f, pool of 8, life 90 f   |

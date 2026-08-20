@@ -77,12 +77,9 @@ export function createPlayer({
   // Combat
   // ------------------------------------------------------------------
   p.shootDirFor = (input) => {
-    // grounded: always the facing dir (no down-shoot on the ground);
-    // airborne: always up. LEFT/RIGHT/UP only — DOWN is enemy-only.
-    if (p.grounded) {
-      return p.facing > 0 ? BULLET_DIR.RIGHT : BULLET_DIR.LEFT;
-    }
-    return BULLET_DIR.UP;
+    // Sideways only: always the facing dir, grounded or airborne.
+    // No up/down shooting (those are enemy-only directions).
+    return p.facing > 0 ? BULLET_DIR.RIGHT : BULLET_DIR.LEFT;
   };
 
   p.tryFire = (world, input) => {
@@ -172,8 +169,8 @@ export function createPlayer({
     } else if (p.dashTime > 0) {
       p.vx = p.dashDir * DASH_SPEED;
       p.dashTime--;
-    } else if (input.dash && !p.grounded && inputDir !== 0) {
-      // Dash start (airborne + direction held)
+    } else if (input.dash && p.grounded && inputDir !== 0) {
+      // Dash start (grounded + direction held)
       p.dashTime = DASH_FRAMES;
       p.dashDir = inputDir;
       bus.emit('dash');
@@ -249,20 +246,10 @@ export function createPlayer({
     // ---- Pose
     p.runFrame++;
     if (p.fireCd > 0) {
-      // shoot sub-pose (layered over the base state)
-      switch (p.shootDir) {
-        case BULLET_DIR.RIGHT:
-          p.pose = 'shootR';
-          break;
-        case BULLET_DIR.LEFT:
-          p.pose = 'shootL';
-          break;
-        case BULLET_DIR.UP:
-          p.pose = 'shootU';
-          break;
-        default:
-          p.pose = 'shootD';
-      }
+      // shoot sub-pose (layered over the base state). The arm art is
+      // right-facing; render() flips it for left-facing shots, so both
+      // directions use the same sprite (no double-flip).
+      p.pose = 'shootR';
     } else if (p.state === 'run') {
       p.pose = Math.floor(p.runFrame / 8) % 2 ? 'run1' : 'run2';
     } else {

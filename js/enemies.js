@@ -30,8 +30,8 @@ export const ENEMY_STATS = {
   sniper: { w: 14, h: 12, hp: 2, speed: 0, fireInterval: 90, melee: true, chargeFrames: 30, range: 192 },
   // armored walker: 3 hits, no melee, no shots
   tank: { w: 16, h: 14, hp: 3, speed: 0.8, patrolRange: 48, melee: false },
-  // flyer: hover -> horizontal dash-charge (8px/f) -> recover, 2 HP
-  jet: { w: 14, h: 10, hp: 2, speed: 8, melee: true, hoverFrames: 90, chargeFrames: 24, recoverFrames: 20, range: 256 },
+  // flyer: hover -> horizontal dash-charge (4px/f) -> recover, 2 HP
+  jet: { w: 14, h: 10, hp: 2, speed: 4, melee: true, hoverFrames: 90, chargeFrames: 24, recoverFrames: 20, range: 256 },
 };
 
 export const KILL_SCORE = 1000;

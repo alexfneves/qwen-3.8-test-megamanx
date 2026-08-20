@@ -15,7 +15,7 @@ export const JUMP_CUT_VY = -1.2; // releasing ↑ clamps vy to at least this (va
 export const COYOTE_FRAMES = 6; // jump grace frames after leaving a ledge
 
 // Horizontal
-export const WALK_SPEED = 2.6; // px/frame
+export const WALK_SPEED = 2.0; // px/frame
 export const DASH_SPEED = 10; // px/frame
 export const DASH_FRAMES = 12; // dash duration → 120 px
 export const DASH_TOLERANCE = 30; // px before respawn/exit point

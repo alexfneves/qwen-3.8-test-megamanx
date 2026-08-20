@@ -208,16 +208,16 @@ test('wall-slide out: release the wall -> free fall resumes', () => {
 // ---------------------------------------------------------------------------
 // dash start (airborne + direction held)
 // ---------------------------------------------------------------------------
-test('dash start: airborne + right + dash -> vx = 10, state = dash', () => {
+test('dash start: grounded + right + dash -> vx = 10, state = dash', () => {
   const p = playerOnFloor();
-  tick(p, inp({ jumpPressed: true })); // airborne
   tick(p, inp({ right: true, dash: true }));
   assert.equal(p.state, 'dash');
   assert.equal(p.vx, 10);
 });
 
-test('dash cannot start while grounded', () => {
+test('dash cannot start while airborne', () => {
   const p = playerOnFloor();
+  tick(p, inp({ jumpPressed: true })); // airborne
   tick(p, inp({ right: true, dash: true }));
   assert.notEqual(p.state, 'dash');
   assert.ok(p.dashTime <= 0);
@@ -262,11 +262,13 @@ test('shoot direction: facing left -> LEFT', () => {
   assert.equal(p.shootDirFor({ down: false, shoot: true }), BULLET_DIR.LEFT);
 });
 
-test('shoot direction: airborne -> UP', () => {
+test('shoot direction: airborne -> still sideways (facing dir, no up-shoot)', () => {
   const p = playerOnFloor();
   p.update(inp({ jumpPressed: true }), { level: lv });
   assert.equal(p.grounded, false);
-  assert.equal(p.shootDirFor({ down: false, shoot: true }), BULLET_DIR.UP);
+  const dir = p.shootDirFor({ down: false, shoot: true });
+  assert.ok(dir === BULLET_DIR.RIGHT || dir === BULLET_DIR.LEFT, `sideways (${dir})`);
+  assert.notEqual(dir, BULLET_DIR.UP, 'no up-shoot while airborne');
 });
 
 test('rapid fire: holding shoot fires 6 rounds/s (6 shots in 60 frames)', () => {
@@ -282,6 +284,17 @@ test('bullet pool: 8 in flight max, round-robin steals oldest', () => {
   for (let i = 0; i < 10; i++) pool.fire(0, 0, 0);
   const active = pool.bullets.filter((b) => b.active);
   assert.equal(active.length, 8);
+});
+
+test('bullet pool: a reused slot never keeps a stale enemy owner (no self-damage)', () => {
+  // Size-1 pool: every fire() reuses the same slot, so a stale owner tag
+  // would survive if fire()/clear() did not reset it.
+  const pool = createBulletPool(1, lv);
+  const eb = pool.fire(100, 100, BULLET_DIR.DOWN);
+  eb.owner = 42; // enemy tags its shots
+  pool.clear(); // death/respawn deactivates slots (owner tags must not leak)
+  const pb = pool.fire(200, 100, BULLET_DIR.RIGHT); // player reuses the slot
+  assert.equal(pb.owner, undefined, 'player bullet is untagged');
 });
 
 test('hurt: lose 1 power unit + 60f invuln; second hit ignored while invuln', () => {

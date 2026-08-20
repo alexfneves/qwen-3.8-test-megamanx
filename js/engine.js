@@ -115,6 +115,11 @@ export function createBulletPool(size = 8, world = null) {
       const v = bulletVelocity(dir);
       b.vx = v.vx;
       b.vy = v.vy;
+      // Reset the owner tag: a reused slot must not keep a stale enemy id,
+      // or the manager would treat a player shot as an enemy bullet and let
+      // it damage the player (self-damage, worst right after a death/respawn
+      // when clear() deactivates slots but leaves their owner tags behind).
+      b.owner = undefined;
       return b;
     },
     update() {
@@ -128,7 +133,10 @@ export function createBulletPool(size = 8, world = null) {
       }
     },
     clear() {
-      for (const b of bullets) b.active = false;
+      for (const b of bullets) {
+        b.active = false;
+        b.owner = undefined; // drop stale enemy tags so reused slots are clean
+      }
     },
   };
 }
