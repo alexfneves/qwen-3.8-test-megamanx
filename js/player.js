@@ -170,6 +170,9 @@ export function createPlayer({
       if (input.dash) {
         p.dashTime--;
         p.vx = p.facing * DASH_SPEED;
+        // Natural expiry also starts the cooldown, so holding X can't
+        // chain dashes back-to-back (1 s dash + 0.5 s pause rhythm).
+        if (p.dashTime <= 0) p.dashCd = DASH_COOLDOWN;
       } else {
         p.dashTime = 0;       // releasing the dash button stops the dash immediately
         p.dashCd = DASH_COOLDOWN;

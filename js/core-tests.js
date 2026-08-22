@@ -223,6 +223,32 @@ test('dash cannot start while airborne', () => {
   assert.ok(p.dashTime <= 0);
 });
 
+// DASH_FRAMES = 60 (1 s), DASH_COOLDOWN = 30 (0.5 s).
+test('holding X does not chain dashes: expiry starts the cooldown', () => {
+  const p = playerOnFloor();
+  let dashFrames = 0;
+  for (let f = 0; f < 150; f++) {
+    tick(p, inp({ right: true, dash: true }));
+    if (p.state === 'dash') dashFrames++;
+  }
+  // Cycle: 60 dash + 30 cooldown = 90 f; 150 f = full cycle + 60 into the
+  // 2nd. Counted dash STATES are 119, not 120: the expiry tick still moves
+  // at dash speed but reports 'run' (dashTime already decremented to 0).
+  // The invariant that matters: no dash during the whole cooldown window.
+  assert.equal(dashFrames, 119);
+});
+
+test('holding X through expiry: a full 30f cooldown window with no dash', () => {
+  const p = playerOnFloor();
+  for (let f = 0; f < 61; f++) tick(p, inp({ right: true, dash: true })); // dash done
+  for (let f = 0; f < 30; f++) {
+    tick(p, inp({ right: true, dash: true }));
+    assert.notEqual(p.state, 'dash', `dashed during cooldown at f=${f}`);
+  }
+  tick(p, inp({ right: true, dash: true }));
+  assert.equal(p.state, 'dash', 'dash available again after the cooldown');
+});
+
 // ---------------------------------------------------------------------------
 // Combat
 // ---------------------------------------------------------------------------
