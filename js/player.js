@@ -175,6 +175,10 @@ export function createPlayer({
         p.dashCd = DASH_COOLDOWN;
         p.vx = 0;
       }
+    } else if (p.wallJumpTime > 0) {
+      // Wall-jump launch: vx locked for a few frames (can't steer or dash).
+      p.vx = p.wallJumpVX;
+      p.wallJumpTime--;
     } else if (p.dashCd > 0) {
       p.dashCd--;
       if (inputDir !== 0) { p.vx = inputDir * WALK_SPEED; p.facing = inputDir; }
