@@ -16,8 +16,8 @@ export const COYOTE_FRAMES = 6; // jump grace frames after leaving a ledge
 
 // Horizontal
 export const WALK_SPEED = 2.0; // px/frame
-export const DASH_SPEED = 10; // px/frame
-export const DASH_FRAMES = 12; // dash duration → 120 px
+export const DASH_SPEED = 5; // px/frame
+export const DASH_FRAMES = 60; // dash duration → 1 s at 60 Hz (300 px)
 export const DASH_COOLDOWN = 30; // 0.5 s between dashes
 export const DASH_TOLERANCE = 30; // px before respawn/exit point
 
@@ -33,7 +33,7 @@ export const FIRE_COOLDOWN = 10; // frames → 6 rounds/s at 60 Hz
 
 // ---------------------------------------------------------------------------
 // Sub-stepping: each sub-step moves at most 4 px, so nothing tunnels through
-// a 16 px wall. Walk (4) → 1 sub-step, dash (10) → 3 sub-steps.
+// a 16 px wall. Walk (4) → 1 sub-step, dash (5) → 2 sub-steps.
 // ---------------------------------------------------------------------------
 export function substepsForVelocity(vx, vy) {
   const speed = Math.max(Math.abs(vx || 0), Math.abs(vy || 0));

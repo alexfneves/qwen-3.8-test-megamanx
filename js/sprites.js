@@ -500,10 +500,29 @@ const BOSS_SAW = [
   '.....KKKK.....',
 ];
 
+// Trim fully-transparent padding rows/columns so a sprite canvas contains
+// exactly its visible pixels (the boss hitbox size derives from this).
+function trim(rows) {
+  let minX = Infinity, maxX = -1, minY = Infinity, maxY = -1;
+  rows.forEach((r, y) => {
+    for (let x = 0; x < r.length; x++) {
+      if (r[x] !== '.') {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  });
+  return rows.slice(minY, maxY + 1).map((r) => r.slice(minX, maxX + 1));
+}
+
+// Trimmed poses: the raw art is padded inside its grid, which used to render
+// a small visible tank inside a much larger invisible collision box.
 export const BOSS_POSES = {
-  1: BOSS_P1,
-  2: BOSS_P2,
-  3: BOSS_P3,
+  1: trim(BOSS_P1),
+  2: trim(BOSS_P2),
+  3: trim(BOSS_P3),
 };
 
 export function buildBossSprites() {

@@ -75,9 +75,9 @@ test('AABB: point containment', () => {
 // ---------------------------------------------------------------------------
 // Dash sub-step counts
 // ---------------------------------------------------------------------------
-test('dash velocity (10 px/frame) uses 3 sub-steps', () => {
-  assert.equal(substepsForVelocity(DASH_SPEED, 0), 3);
-  assert.equal(substepsForVelocity(-DASH_SPEED, 0), 3);
+test('dash velocity (5 px/frame) uses 2 sub-steps', () => {
+  assert.equal(substepsForVelocity(DASH_SPEED, 0), 2);
+  assert.equal(substepsForVelocity(-DASH_SPEED, 0), 2);
 });
 
 test('walk velocity (4 px/frame) uses 1 sub-step', () => {
@@ -208,11 +208,11 @@ test('wall-slide out: release the wall -> free fall resumes', () => {
 // ---------------------------------------------------------------------------
 // dash start (airborne + direction held)
 // ---------------------------------------------------------------------------
-test('dash start: grounded + right + dash -> vx = 10, state = dash', () => {
+test('dash start: grounded + right + dash -> vx = 5, state = dash', () => {
   const p = playerOnFloor();
   tick(p, inp({ right: true, dash: true }));
   assert.equal(p.state, 'dash');
-  assert.equal(p.vx, 10);
+  assert.equal(p.vx, 5);
 });
 
 test('dash cannot start while airborne', () => {

@@ -24,7 +24,7 @@ Serve from the repo root (the browser needs `index.html` + `js/`). Port
 | ↑       | Jump / wall-jump (variable height — release to cut)       |
 | ↓       | Fast-fall / in-air slide                                  |
 | Z       | Shoot sideways only (hold = 6 rounds/s)                   |
-| X       | Dash (grounded, 10 px/frame for 12 frames)                |
+| X       | Dash (grounded, 5 px/frame for 1 s, 0.5 s cooldown)        |
 | Enter   | Start / restart (title, gameover, victory)                |
 | P       | Pause / unpause                                           |
 | M       | Mute audio                                                |
@@ -82,7 +82,7 @@ the title. `js/hitstop.test.js` covers the counter math in Node.
 - `js/engine.js` — event bus (`bus.on/emit`), fixed-timestep loop
   (`createFixedTimestep(60, 50)` = 60 Hz, accumulator clamped at 50 ms),
   `AABB`, `move()` (axis-separated collision with velocity sub-stepping —
-  dash = 10 px/frame is split into 3 sub-steps so nothing tunnels a 16 px
+  dash = 5 px/frame is split into 2 sub-steps so nothing tunnels a 16 px
   wall), `createBulletPool(8)` (shared pool; oldest-first steal).
   Events: `shoot, dash, jump, land, playerHit, enemyHit, enemyDeath,
   bossHit, bossDeath, checkpoint, start, pause, unpause, gameOver,
@@ -123,7 +123,7 @@ the title. `js/hitstop.test.js` covers the counter math in Node.
 | Max fall          | 10 px/f (12 fast-fall)         |
 | Jump              | vy = -7.2 → 58 px full, ~2.3 px tap |
 | Coyote            | 6 frames                       |
-| Walk / dash       | 2.0 px/f / 10 px/f × 12 f      |
+| Walk / dash       | 2.0 px/f / 5 px/f × 60 f (cd 30 f) |
 | Wall-jump         | vy = -7.5, vx = 7 × 16 f lock  |
 | Fire cooldown     | 10 frames (6 rounds/s)         |
 | Bullets           | 6 px/f, pool of 8, life 90 f   |

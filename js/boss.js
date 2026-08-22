@@ -1,4 +1,5 @@
-// boss.js — N-7 N-7: 96×72 tank boss, 3-phase FSM keyed to HP.
+// boss.js — N-7 N-7: 64×62 tank boss (32×31 art drawn 2×), 3-phase FSM keyed
+// to HP.
 // Pure logic: importable in Node (render() only runs in the browser when
 // called, like enemies.js).
 //
@@ -50,8 +51,10 @@ export const SAW_HIT_SCORE = 100;
 export const SAW_KILL_SCORE = 500;
 
 export const BOSS_STATS = {
-  w: 96,
-  h: 72,
+  // 32×31 sprite drawn 2× → 64×62; the body hitbox equals the visible sprite
+  // (sprites.js trims the art's transparent padding so box == pixels).
+  w: 64,
+  h: 62,
   hp: 60,
   coreW: 16,
   coreH: 16,
@@ -140,8 +143,8 @@ export function createBoss({ level, bullets, particles, onScore }) {
   function muzzleFor(dir) {
     const cx = boss.x + boss.w / 2;
     switch (dir) {
-      case BULLET_DIR.LEFT: return { x: boss.x, y: boss.y + 32 }; // horizontal, facing left
-      case BULLET_DIR.RIGHT: return { x: boss.x + boss.w, y: boss.y + 32 }; // horizontal, facing right
+      case BULLET_DIR.LEFT: return { x: boss.x, y: boss.y + (boss.h >> 1) }; // horizontal, facing left
+      case BULLET_DIR.RIGHT: return { x: boss.x + boss.w, y: boss.y + (boss.h >> 1) }; // horizontal, facing right
       case BULLET_DIR.UP: return { x: cx, y: boss.y };
       default: return { x: cx, y: boss.y + boss.h - 4 }; // DOWN
     }
