@@ -3,7 +3,8 @@
 //   node --test js/boss.test.js
 //   node --test
 //
-// Covers: phase thresholds, core-vs-body hit rule, P1 sweep period/count,
+// Covers: phase thresholds, full-body hit rule + body-contact damage,
+// P1 sweep period/count,
 // P2 slug fire rate + homing, P3 burst pattern + orbit geometry, death →
 // victory emit + score, saw minion damage/scoring.
 
@@ -63,11 +64,10 @@ function bossShotCount(bullets) {
   return bullets.bullets.filter((b) => b.active && b.owner === BOSS_OWNER).length;
 }
 
-// Fire `n` player bullets (unowned) at the moving core, resolved each frame.
-function hitCore(n, boss, bullets, player) {
+// Fire `n` player bullets (unowned) into the boss body, resolved each frame.
+function hitBoss(n, boss, bullets, player) {
   for (let i = 0; i < n; i++) {
-    const c = boss.coreBox();
-    bullets.fire(c.x + 8, c.y + 8, BULLET_DIR.RIGHT);
+    bullets.fire(boss.x + boss.w / 2, boss.y + boss.h / 2, BULLET_DIR.RIGHT);
     boss.update(player);
   }
 }
@@ -88,44 +88,54 @@ test('phaseFor: P1 (60..46), P2 (45..31), P3 (30..0)', () => {
 test('boss transitions phases at the HP thresholds', () => {
   const { boss, bullets, player } = makeFixture();
   assert.equal(boss.phase, 1);
-  hitCore(14, boss, bullets, player);
+  hitBoss(14, boss, bullets, player);
   assert.equal(boss.hp, 46);
   assert.equal(boss.phase, 1);
-  hitCore(1, boss, bullets, player);
+  hitBoss(1, boss, bullets, player);
   assert.equal(boss.hp, 45);
   assert.equal(boss.phase, 2);
-  hitCore(14, boss, bullets, player);
+  hitBoss(14, boss, bullets, player);
   assert.equal(boss.hp, 31);
   assert.equal(boss.phase, 2);
-  hitCore(1, boss, bullets, player);
+  hitBoss(1, boss, bullets, player);
   assert.equal(boss.hp, 30);
   assert.equal(boss.phase, 3);
 });
 
 // ---------------------------------------------------------------------------
-// Core vs body hit rule
+// Full-body hit rule
 // ---------------------------------------------------------------------------
-test('core takes hits (1 dmg, bossHit emitted); body shots are absorbed', () => {
+test('any body shot takes 1 hp (full-size hitbox, no armor absorption)', () => {
   const { boss, bullets, player } = makeFixture();
   const hitEvents = [];
   const off = bus.on('bossHit', (e) => hitEvents.push(e));
 
-  const core = boss.coreBox();
-  bullets.fire(core.x + 8, core.y + 8, BULLET_DIR.RIGHT); // player bullet (no owner)
+  // Corner of the body, far from any "core" region: must still connect.
+  bullets.fire(boss.x + 5, boss.y + 5, BULLET_DIR.RIGHT);
   boss.update(player);
   assert.equal(boss.hp, 59);
   assert.equal(hitEvents.length, 1);
   assert.equal(hitEvents[0].hp, 59);
 
-  // Body edge (x+5, outside the core box): absorbed, no HP change.
-  const bodyShot = bullets.fire(boss.x + 5, boss.y + 5, BULLET_DIR.RIGHT);
-  assert.equal(bodyShot.owner, undefined);
+  // Center of the body: same rule.
+  bullets.fire(boss.x + boss.w / 2, boss.y + boss.h / 2, BULLET_DIR.RIGHT);
   boss.update(player);
-  assert.equal(boss.hp, 59);
-  assert.equal(bodyShot.active, false); // consumed by the armor
-  assert.equal(hitEvents.length, 1); // no second bossHit
+  assert.equal(boss.hp, 58);
+  assert.equal(hitEvents.length, 2);
 
   off();
+});
+
+// ---------------------------------------------------------------------------
+// Contact damage
+// ---------------------------------------------------------------------------
+test('touching the boss body hurts Megaman (no pass-through)', () => {
+  const { boss, player } = makeFixture();
+  player.x = boss.x + boss.w / 2 - player.w / 2;
+  player.y = boss.y + boss.h - player.h; // standing inside the body
+  const powerBefore = player.power;
+  boss.update(player);
+  assert.equal(player.power, powerBefore - 1);
 });
 
 // ---------------------------------------------------------------------------
@@ -158,7 +168,7 @@ test('P1 sweep adds a DOWN shot only when the player is above the tank', () => {
 // ---------------------------------------------------------------------------
 test('P2: slug every 60f from the barrel, speed 3, re-aimed at the player', () => {
   const { boss, bullets, player } = makeFixture();
-  hitCore(15, boss, bullets, player);
+  hitBoss(15, boss, bullets, player);
   assert.equal(boss.phase, 2);
   boss.slugT = BOSS_STATS.slug.interval; // reset on phase entry (as in production)
 
@@ -186,7 +196,7 @@ test('P2: slug every 60f from the barrel, speed 3, re-aimed at the player', () =
 // ---------------------------------------------------------------------------
 test('P3: 4 orbiting saws at radius 64; 3-way burst every 90f (horizontal, UP, DOWN)', () => {
   const { boss, bullets, player } = makeFixture();
-  hitCore(30, boss, bullets, player);
+  hitBoss(30, boss, bullets, player);
   assert.equal(boss.phase, 3);
   boss.burstT = BOSS_STATS.burst.interval; // reset on phase entry (as in production)
 
@@ -215,12 +225,11 @@ test('P3: 4 orbiting saws at radius 64; 3-way burst every 90f (horizontal, UP, D
 // ---------------------------------------------------------------------------
 test('death: white flash 60f, then victory emit + score +5000; no further hits', () => {
   const { boss, bullets, player, scores } = makeFixture();
-  hitCore(59, boss, bullets, player);
+  hitBoss(59, boss, bullets, player);
   assert.equal(boss.hp, 1);
   assert.equal(boss.state, 'active');
 
-  const c = boss.coreBox();
-  bullets.fire(c.x + 8, c.y + 8, BULLET_DIR.RIGHT);
+  bullets.fire(boss.x + boss.w / 2, boss.y + boss.h / 2, BULLET_DIR.RIGHT);
   boss.update(player);
   assert.equal(boss.hp, 0);
   assert.equal(boss.state, 'dying');

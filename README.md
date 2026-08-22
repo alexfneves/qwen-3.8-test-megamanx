@@ -39,8 +39,11 @@ Serve from the repo root (the browser needs `index.html` + `js/`). Port
   cannot escape; hold ← into the wall to wall-slide, press ↑ to wall-jump.
 - **Zone C** (cols 188..233) — pre-arena runway; **mid-level checkpoint**
   at its start (x = 3008): power refill to 9 + enemy table reset.
-- **The boss arena** (~x 3744, 640 px wide): walk-in arena, second
-  checkpoint; boss N-7 N-7 fights on a fixed camera.
+- **The boss arena** (~x 3744, 640 px wide): walk-in arena with a raised
+  ceiling and two fight platforms (row 6, near each side wall) so Megaman
+  can hop over the boss; second checkpoint; boss N-7 N-7 fights on a
+  fixed camera. The boss takes damage over his full body (no weak-point
+  core), and touching him hurts.
 
 ### Zone backgrounds (step 10) — theme "Neo-Canyon Industrial"
 
@@ -98,7 +101,8 @@ the title. `js/hitstop.test.js` covers the counter math in Node.
 - `js/enemies.js` — enemy manager (spawn table, per-type AI, scoring,
   particle hooks).
 - `js/boss.js` — N-7 N-7 three-phase FSM (sweep shots → homing slugs →
-  orbiting saws + 3-way burst), core, death flash → victory.
+  orbiting saws + 3-way burst), full-body damage + contact damage,
+  death flash → victory.
 - `js/particles.js` — deterministic particle system: `burst`, `spark`,
   `deathBurst` (rich enemy-death), `sparkle` (checkpoint), `trail` (dash);
   per-particle gravity multiplier (`g = 0` for the trail).

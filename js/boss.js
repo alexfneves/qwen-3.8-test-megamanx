@@ -20,10 +20,12 @@
 //    no double resolution. boss.update() resolves boss bullets vs the player
 //    itself.
 //
-// Weak point: central 16×16 chest core — only the core takes damage (1 per
-// bullet, consistent with enemies). Body shots are absorbed (spark, no HP).
-// Boss body contact never hurts the player (armor); ground saws + orbiting
-// saws DO (player.hurt, invuln handled there).
+// Weak point: none — the whole 64×62 body takes damage (1 per bullet,
+// consistent with enemies). Megaman must be able to fight from range, so
+// every body shot connects (the old core-only hitbox made the boss feel
+// immortal: invisible armor absorbed shots around the visible sprite).
+// Boss body contact DOES hurt the player (player.hurt, invuln handled
+// there); ground saws + orbiting saws also do.
 //
 // Phases (transition the moment hp crosses the threshold):
 //  P1 (hp 60-46): walks; ground laser sweep every 120f — 5 horizontal shots
@@ -293,16 +295,13 @@ export function createBoss({ level, bullets, particles, onScore }) {
       }
     }
 
-    // --- Player bullets vs boss core / body / saws
+    // --- Player bullets vs boss body / saws (full-body damage)
     for (const b of bullets.bullets) {
       if (!b.active || b.owner !== undefined) continue; // player bullets only
       const box = { x: b.x - 1, y: b.y - 1, w: 3, h: 3 };
-      if (AABB.overlaps(box, coreBoxOf(boss))) {
+      if (AABB.overlaps(box, bodyBoxOf(boss))) {
         b.active = false;
         applyHit();
-      } else if (AABB.overlaps(box, bodyBoxOf(boss))) {
-        b.active = false; // absorbed by the armor
-        if (particles) particles.spark(b.x, b.y, '#8090a0');
       } else {
         for (const w of boss.saws) {
           if (!w.dead && AABB.overlaps(box, w)) {
@@ -334,6 +333,13 @@ export function createBoss({ level, bullets, particles, onScore }) {
           b.active = false;
           player.hurt();
         }
+      }
+    }
+
+    // --- Body contact hurts Megaman (no more pass-through)
+    if (alive && AABB.overlaps(bodyBoxOf(boss), player)) {
+      if (player.hurt() && particles) {
+        particles.spark(player.x + player.w / 2, player.y + player.h / 2, '#ffffff');
       }
     }
 
@@ -380,17 +386,6 @@ export function createBoss({ level, bullets, particles, onScore }) {
         } else {
           ctx.drawImage(pose, sx, sy, boss.w, boss.h);
         }
-      }
-      // Core weak point highlight: pulsing cyan frame around the 16×16 core.
-      const c = coreBoxOf(boss);
-      const ccx = Math.round(c.x - camX), ccy = Math.round(c.y - camY);
-      if (sprites.bossCore) ctx.drawImage(sprites.bossCore, ccx, ccy);
-      if ((boss.frame >> 3) % 2 === 0) {
-        ctx.fillStyle = '#00d0e8';
-        ctx.fillRect(ccx - 1, ccy - 1, 18, 1);
-        ctx.fillRect(ccx - 1, ccy + 17, 18, 1);
-        ctx.fillRect(ccx - 1, ccy - 1, 1, 18);
-        ctx.fillRect(ccx + 17, ccy - 1, 1, 18);
       }
       // Hit flash (same white-overlay convention as enemies)
       if (boss.hitFlash > 0 && (boss.hitFlash >> 2) % 2 === 0) {

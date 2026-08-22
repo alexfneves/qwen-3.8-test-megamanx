@@ -14,9 +14,12 @@
 //                       wall-jump (hold ← into wall, press ↑) — a normal jump (63px)
 //                       cannot clear the 64px depth.
 //   zone C 188..233     pre-arena runway (floor row 9)
-//   arena 234..273      boss arena, 640 px wide (40 cols), interior rows 4..8
-//                       (80 px tall). Ceiling row 3, side walls cols 233/274 rows 4..7
-//                       — walk-in gap at row 8 (24 px), jump-out blocked.
+//   arena 234..273      boss arena, 640 px wide, raised interior rows 3..8
+//                       (96 px tall). Ceiling row 2, side walls cols 233/274
+//                       rows 3..7 — walk-in gap at row 8 (24 px), jump-out
+//                       blocked. Two fight platforms (row 6, cols 238..245
+//                       and 262..269): reachable with a normal jump (48px vs
+//                       the 63px jump) so Megaman can hop over the boss.
 //   tail   274..281     solid cap past the arena
 
 export const TILE = 16;
@@ -75,14 +78,19 @@ function buildTilemap() {
   rect(6, 222, 6, 230, '#');
 
   // Arena (cols 234..273): boss arena, 640 px wide.
-  // Interior rows 4..8 (80 px tall): full jump fits (apex head = 65, ceiling bottom = 64).
-  // Ceiling row 3; side walls cols 233/274 rows 4..7 → walk-in gap at row 8
+  // Interior rows 3..8 (96 px tall, raised): room for the fight platforms.
+  // Ceiling row 2; side walls cols 233/274 rows 3..7 → walk-in gap at row 8
   // (y 120..144, 24 px: player body is 128..144 → passes, can't jump out).
+  // Platforms at row 6 (top y=96, 48px above the floor — a 63px jump lands
+  // on them) sit just above the 62px-tall boss, so Megaman can cross over
+  // him to the other side instead of being cornered against a wall.
   for (let c = ARENA_START_COL; c <= ARENA_END_COL; c++) {
-    for (let r = 3; r <= 3; r++) set(r, c, '#'); // ceiling
+    for (let r = 2; r <= 2; r++) set(r, c, '#'); // ceiling
     for (let r = 9; r <= 13; r++) set(r, c, '#'); // floor
   }
-  for (let r = 4; r <= 7; r++) {
+  rect(6, ARENA_START_COL + 4, 6, ARENA_START_COL + 11, '#'); // left platform
+  rect(6, ARENA_END_COL - 11, 6, ARENA_END_COL - 4, '#');     // right platform
+  for (let r = 3; r <= 7; r++) {
     set(r, ARENA_START_COL - 1, '|');
     set(r, ARENA_END_COL + 1, '|');
   }
@@ -90,7 +98,7 @@ function buildTilemap() {
   // Tail: solid cap so nothing leaks past the arena.
   for (let c = ARENA_END_COL + 1; c < COLS; c++) {
     for (let r = 9; r <= 13; r++) set(r, c, '#');
-    for (let r = 4; r <= 7; r++) set(r, c, '|');
+    for (let r = 3; r <= 7; r++) set(r, c, '|');
   }
 
   return rows.map((row) => row.join('')).join('\n');
